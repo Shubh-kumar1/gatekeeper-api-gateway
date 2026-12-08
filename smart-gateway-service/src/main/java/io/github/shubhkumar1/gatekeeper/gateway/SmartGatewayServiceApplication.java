@@ -1,4 +1,4 @@
-package in.coderarmy.gatekeeper.gateway;
+package io.github.shubhkumar1.gatekeeper.gateway;
 
 import org.springframework.boot.SpringApplication;
 import org.springframework.boot.autoconfigure.SpringBootApplication;

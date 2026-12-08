@@ -1,6 +1,6 @@
-package in.coderarmy.gatekeeper.gateway.controller;
+package io.github.shubhkumar1.gatekeeper.gateway.controller;
 
-import in.coderarmy.gatekeeper.gateway.dto.responseDto.HealthResponse;
+import io.github.shubhkumar1.gatekeeper.gateway.dto.responseDto.HealthResponse;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
