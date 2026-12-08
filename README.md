@@ -1,7 +1,49 @@
 # GateKeeper API Gateway
 
-A Java 21 and Spring Boot API gateway. The gateway starter exposes a health endpoint and configures Spring Security.
+A Java 21 and Spring Boot application for managing organizations, tenant routes, and gateway policies. The management service stores configuration in MySQL. After a change commits, it publishes a Kafka notification. The gateway reloads active routes from management, matches incoming paths and methods, and enforces per-client limits in Redis.
 
 ## Run locally
 
-From `smart-gateway-service`, run `mvn test` and then `mvn spring-boot:run`. Open http://localhost:8080/health to see the service name, description, and status.
+You need JDK 21, Maven, a local MySQL server, and Docker Compose for Kafka and Redis.
+
+1. Create the MySQL database `gatekeeper_management` and give your local database user access to it. Flyway creates the tables, roles, and development accounts at startup.
+2. From the repository root, start Kafka and Redis with `docker compose up -d`.
+3. In PowerShell, set the following environment variables for the management process. Substitute your local MySQL credentials.
+
+   ```powershell
+   $env:SPRING_DATASOURCE_USERNAME = 'your_mysql_user'
+   $env:GATEKEEPER_DB_PASSWORD = 'your_local_mysql_password'
+   $env:GATEKEEPER_JWT_SECRET = [Convert]::ToBase64String([Security.Cryptography.RandomNumberGenerator]::GetBytes(48))
+   mvn -f api-management-service/pom.xml spring-boot:run
+   ```
+
+4. When the management service responds at [localhost:8081/health](http://localhost:8081/health), run `mvn -f smart-gateway-service/pom.xml spring-boot:run` in another terminal. The gateway signs in and fetches the active routes before serving requests. For the separate analytics health endpoint, run `mvn -f analytics-service/pom.xml spring-boot:run` in a third terminal.
+5. Open the [management dashboard](http://localhost:8081/). The **Platform** demo button fills the seeded development login. Create an organization, change its status to **ACTIVE**, and create a tenant administrator. Sign in as that administrator to manage routes. New installations seed only the platform and gateway service accounts.
+
+The services bind to loopback by default. `GATEKEEPER_MANAGEMENT_URL` and `GATEKEEPER_KAFKA_SERVERS` override the gateway's local service addresses. The demo accounts are intended for local development.
+
+## Try a route
+
+For an organization with slug `foodfast`, create an active route with pattern `/foodfast/orders/**`, method `GET`, and one request per minute. Set a target URL and prefix in the route form. Send requests to the **gateway** on port 8080. The dashboard runs on port 8081.
+
+| Request | Expected result |
+| --- | --- |
+| An unmatched path | 404 |
+| POST to the GET-only route after configuration refresh | 405 with an Allow header |
+| First GET in a fresh rate-limit window | 501 at the Part 6 implementation boundary |
+| Second GET from the same client within the window | 429 with a Retry-After header |
+
+The published Part 6 request handler ends after the policy checks. This checkout adds an explicit 501 response so it builds and exposes that boundary. Upstream forwarding and idempotent replay are unfinished in that snapshot. Analytics exposes a health endpoint. The management dashboard includes route configuration history and audit records.
+
+## Follow the implementation
+
+| Part | Checkpoint |
+| --- | --- |
+| 1 | [Three service starters](https://github.com/Shubh-kumar1/gatekeeper-api-gateway/commit/2f4f035) |
+| 2 | [Service and database setup](https://github.com/Shubh-kumar1/gatekeeper-api-gateway/commit/754f2cf) |
+| 3 | [Organization management and auditing](https://github.com/Shubh-kumar1/gatekeeper-api-gateway/commit/286a252) |
+| 4 | [Tenant route management and dashboard](https://github.com/Shubh-kumar1/gatekeeper-api-gateway/commit/6ebc59b) |
+| 5 | [Configuration loading and Kafka](https://github.com/Shubh-kumar1/gatekeeper-api-gateway/commit/3d54bc9) |
+| 6 | [Gateway matching and rate limiting](https://github.com/Shubh-kumar1/gatekeeper-api-gateway/commit/a28376c) |
+
+Run `mvn test` in each service directory. Management tests apply the Flyway migrations to H2 in MySQL compatibility mode. Gateway tests exercise the handler with a local registry and an isolated management client.
