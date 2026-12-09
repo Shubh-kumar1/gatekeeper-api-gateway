@@ -4,10 +4,10 @@ A Java 21 and Spring Boot application for managing organizations, tenant routes,
 
 ## Run locally
 
-You need JDK 21, Maven, a local PostgreSQL server, and Docker Compose for Kafka and Redis.
+You need JDK 21, Maven, a local PostgreSQL server, and Docker Compose for Kafka, Redis, and MongoDB.
 
 1. Create the PostgreSQL database `gatekeeper_management` and make your local database user its owner. Flyway creates the tables, roles, and development accounts at startup.
-2. From the repository root, start Kafka and Redis with `docker compose up -d`.
+2. From the repository root, start Kafka, Redis, and MongoDB with `docker compose up -d`.
 3. In PowerShell, set the following environment variables for the management process. Substitute your local PostgreSQL credentials.
 
    ```powershell
@@ -17,7 +17,7 @@ You need JDK 21, Maven, a local PostgreSQL server, and Docker Compose for Kafka 
    mvn -f api-management-service/pom.xml spring-boot:run
    ```
 
-4. When the management service responds at [localhost:8081/health](http://localhost:8081/health), run `mvn -f smart-gateway-service/pom.xml spring-boot:run` in another terminal. The gateway signs in and fetches the active routes before serving requests. For the separate analytics health endpoint, run `mvn -f analytics-service/pom.xml spring-boot:run` in a third terminal.
+4. When the management service responds at [localhost:8081/health](http://localhost:8081/health), run `mvn -f smart-gateway-service/pom.xml spring-boot:run` in another terminal. The gateway signs in and fetches the active routes before serving requests. To consume access events and save them to MongoDB, run `mvn -f analytics-service/pom.xml spring-boot:run` in a third terminal.
 5. Open the [management dashboard](http://localhost:8081/). The **Platform** demo button fills the seeded development login. Create an organization, change its status to **ACTIVE**, and create a tenant administrator. Sign in as that administrator to manage routes. New installations seed only the platform and gateway service accounts.
 
 The services bind to loopback by default. `GATEKEEPER_MANAGEMENT_URL` and `GATEKEEPER_KAFKA_SERVERS` override the gateway's local service addresses. The demo accounts are intended for local development.
@@ -30,10 +30,27 @@ For an organization with slug `foodfast`, create an active route with pattern `/
 | --- | --- |
 | An unmatched path | 404 |
 | POST to the GET-only route after configuration refresh | 405 with an Allow header |
-| First GET in a fresh rate-limit window | 501 at the Part 6 implementation boundary |
+| First GET in a fresh rate-limit window | Upstream status and response |
 | Second GET from the same client within the window | 429 with a Retry-After header |
 
-The published Part 6 request handler ends after the policy checks. This checkout adds an explicit 501 response so it builds and exposes that boundary. Upstream forwarding and idempotent replay are unfinished in that snapshot. Analytics exposes a health endpoint. The management dashboard includes route configuration history and audit records.
+The gateway forwards the request to the configured target, applies header rules, and returns the upstream response. An unreachable upstream produces 502 and a timeout produces 504.
+
+For POST routes with idempotency enabled, send a unique `Idempotency-Key` per operation. A retry with the same key and request can replay the stored response for up to 24 hours, with `Idempotency-Replayed: true`. A changed request or a request still in progress returns 409. An ambiguous upstream failure also keeps the key reserved for that window. Requests are rate-limited before replay.
+
+The analytics service reads `gateway-access-events` from Kafka and stores each event by its ID in the `gatekeeper_analytics.gateway_access_events` MongoDB collection. Events include route, HTTP status, outcome, and duration. Delivery from the gateway is best effort. Configure a different database with `GATEKEEPER_MONGODB_URI`.
+
+To see request counts and average gateway latency per route and outcome, open the Mongo shell with `docker compose exec mongodb mongosh gatekeeper_analytics` and run:
+
+```javascript
+db.gateway_access_events.aggregate([
+  { $group: {
+      _id: { tenant: "$organizationId", route: "$routeId", outcome: "$outcome" },
+      requests: { $sum: 1 },
+      averageLatencyMs: { $avg: "$durationMs" }
+  } },
+  { $sort: { requests: -1 } }
+])
+```
 
 ## Follow the implementation
 
