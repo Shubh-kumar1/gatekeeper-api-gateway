@@ -1,18 +1,18 @@
 # GateKeeper API Gateway
 
-A Java 21 and Spring Boot application for managing organizations, tenant routes, and gateway policies. The management service stores configuration in MySQL. After a change commits, it publishes a Kafka notification. The gateway reloads active routes from management, matches incoming paths and methods, and enforces per-client limits in Redis.
+A Java 21 and Spring Boot application for managing organizations, tenant routes, and gateway policies. The management service stores configuration in PostgreSQL. After a change commits, it publishes a Kafka notification. The gateway reloads active routes from management, matches incoming paths and methods, and enforces per-client limits in Redis.
 
 ## Run locally
 
-You need JDK 21, Maven, a local MySQL server, and Docker Compose for Kafka and Redis.
+You need JDK 21, Maven, a local PostgreSQL server, and Docker Compose for Kafka and Redis.
 
-1. Create the MySQL database `gatekeeper_management` and give your local database user access to it. Flyway creates the tables, roles, and development accounts at startup.
+1. Create the PostgreSQL database `gatekeeper_management` and make your local database user its owner. Flyway creates the tables, roles, and development accounts at startup.
 2. From the repository root, start Kafka and Redis with `docker compose up -d`.
-3. In PowerShell, set the following environment variables for the management process. Substitute your local MySQL credentials.
+3. In PowerShell, set the following environment variables for the management process. Substitute your local PostgreSQL credentials.
 
    ```powershell
-   $env:SPRING_DATASOURCE_USERNAME = 'your_mysql_user'
-   $env:GATEKEEPER_DB_PASSWORD = 'your_local_mysql_password'
+   $env:SPRING_DATASOURCE_USERNAME = 'gatekeeper'
+   $env:GATEKEEPER_DB_PASSWORD = 'your_local_postgres_password'
    $env:GATEKEEPER_JWT_SECRET = [Convert]::ToBase64String([Security.Cryptography.RandomNumberGenerator]::GetBytes(48))
    mvn -f api-management-service/pom.xml spring-boot:run
    ```
@@ -46,4 +46,4 @@ The published Part 6 request handler ends after the policy checks. This checkout
 | 5 | [Configuration loading and Kafka](https://github.com/Shubh-kumar1/gatekeeper-api-gateway/commit/3d54bc9) |
 | 6 | [Gateway matching and rate limiting](https://github.com/Shubh-kumar1/gatekeeper-api-gateway/commit/a28376c) |
 
-Run `mvn test` in each service directory. Management tests apply the Flyway migrations to H2 in MySQL compatibility mode. Gateway tests exercise the handler with a local registry and an isolated management client.
+Run `mvn test` in each service directory. Management tests apply the Flyway migrations to H2 in PostgreSQL compatibility mode. Gateway tests exercise the handler with a local registry and an isolated management client.

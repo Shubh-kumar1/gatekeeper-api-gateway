@@ -34,7 +34,7 @@ public class RouteConfigurationVersion {
     private Long versionNumber;
     private String changeType;
 
-    @Column(columnDefinition = "LONGTEXT")
+    @Column(columnDefinition = "TEXT")
     private String configurationSnapshot;
 
     private LocalDateTime createdAt;
