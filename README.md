@@ -52,6 +52,12 @@ db.gateway_access_events.aggregate([
 ])
 ```
 
+### Time service example
+
+With Java 21 installed, run `java demo/TimeService.java` from the repository root to start the upstream on loopback port 18083. For the `edge-tools` tenant, register an active GET route with path `/edge-tools/time`, target base URL `http://127.0.0.1:18083`, target path `/v1/time`, and a 3000 ms timeout.
+
+With the route loaded, send `GET /edge-tools/time?zone=Asia/Kolkata` from the console route tester. The response includes the current local time and the `X-Upstream-Service: time-service` header. Omitting the zone selects UTC.
+
 ## Local live traffic console
 
 The React dashboard at `http://127.0.0.1:5177` reads the most recent 1,000 completed requests from the running gateway. The gateway keeps these records in memory until restart. It records the method, path without query parameters, upstream host, status and elapsed time. Tester requests also show browser timings, headers and bodies in the sending tab.
