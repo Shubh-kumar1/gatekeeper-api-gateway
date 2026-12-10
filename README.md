@@ -54,7 +54,7 @@ db.gateway_access_events.aggregate([
 
 ### Time service example
 
-With Java 21 installed, run `java demo/TimeService.java` from the repository root to start the upstream on loopback port 18083. For the `edge-tools` tenant, register an active GET route with path `/edge-tools/time`, target base URL `http://127.0.0.1:18083`, target path `/v1/time`, and a 3000 ms timeout.
+With Java 21 installed, run `java demo/TimeService.java` from the repository root to start the upstream on loopback port 18083. For the `edge-tools` tenant, register an active GET route with path `/edge-tools/time`, target base URL `http://127.0.0.1:18083`, target path `/v1/time`, a 3000 ms timeout, and a limit of two requests per minute. Start Redis on port 6379 before enabling the limit. Send three GET requests from the same client within 60 seconds. The first two reach the upstream. The third returns HTTP 429 with `X-RateLimit-Remaining: 0` and a `Retry-After` delay in seconds.
 
 With the route loaded, send `GET /edge-tools/time?zone=Asia/Kolkata` from the console route tester. The response includes the current local time and the `X-Upstream-Service: time-service` header. Omitting the zone selects UTC.
 
