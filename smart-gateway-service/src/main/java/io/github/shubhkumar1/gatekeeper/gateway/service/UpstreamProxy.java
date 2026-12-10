@@ -1,5 +1,6 @@
 package io.github.shubhkumar1.gatekeeper.gateway.service;
 
+import io.github.shubhkumar1.gatekeeper.gateway.event.LocalTrafficMonitor;
 import io.github.shubhkumar1.gatekeeper.gateway.exception.GatewayPolicyException;
 import io.github.shubhkumar1.gatekeeper.gateway.model.CompiledRoute;
 import jakarta.servlet.http.HttpServletRequest;
@@ -24,7 +25,7 @@ import org.springframework.stereotype.Component;
 public class UpstreamProxy {
     private static final Set<String> NON_FORWARDABLE = Set.of("connection", "keep-alive", "proxy-authenticate",
             "proxy-authorization", "proxy-connection", "te", "trailer", "transfer-encoding", "upgrade", "host",
-            "content-length", "expect", "http2-settings");
+            "content-length", "expect", "http2-settings", "x-gatekeeper-request-id", "x-gatekeeper-console-key");
     private final HttpClient client = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(3))
             .followRedirects(HttpClient.Redirect.NEVER).build();
 
@@ -40,7 +41,9 @@ public class UpstreamProxy {
             filter(headers);
             headers.set("X-Correlation-ID", correlationId);
 
-            var outbound = HttpRequest.newBuilder(target(compiled, request))
+            URI destination = target(compiled, request);
+            request.setAttribute(LocalTrafficMonitor.UPSTREAM, destination.getHost());
+            var outbound = HttpRequest.newBuilder(destination)
                     .timeout(Duration.ofMillis(route.getResponseTimeoutMs()))
                     .method(request.getMethod(), body.length == 0
                             ? HttpRequest.BodyPublishers.noBody() : HttpRequest.BodyPublishers.ofByteArray(body));

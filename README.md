@@ -52,6 +52,15 @@ db.gateway_access_events.aggregate([
 ])
 ```
 
+## Local live traffic console
+
+The React dashboard at `http://127.0.0.1:5177` reads the most recent 1,000 completed requests from the running gateway. The gateway keeps these records in memory until restart. It records the method, path without query parameters, upstream host, status and elapsed time. Tester requests also show browser timings, headers and bodies in the sending tab.
+
+1. Start the management service and set `GATEKEEPER_MANAGEMENT_URL` for the gateway to its address. The frontend management proxy defaults to `http://127.0.0.1:18082`. Set `GK_MANAGEMENT` if management runs on another port.
+2. Set `GK_CONSOLE_KEY` to a random secret of at least 32 characters in the gateway process. Start the gateway with `--gatekeeper.console.enabled=true` on its default loopback address. Set the same key in `frontend/.env.local` as `GK_CONSOLE_KEY=your-local-secret`. Vite uses this value server-side. This console is for a local operator and displays traffic across the gateway.
+3. From `frontend`, run `npm ci` and `npm run dev`. The gateway proxy defaults to `http://127.0.0.1:8080`. Set `GK_GATEWAY` if necessary.
+4. Open **Route tester**, leave the method and path at **GET /health**, and choose **Send request**. Inspect the response, then open **Requests**. Requests sent directly to port 8080 also appear on the next dashboard refresh.
+
 ## Follow the implementation
 
 | Part | Checkpoint |
