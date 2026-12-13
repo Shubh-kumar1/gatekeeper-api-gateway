@@ -15,6 +15,7 @@ RUN mvn -B -ntp -f ${SERVICE}/pom.xml verify && cp ${SERVICE}/target/*.jar /buil
 FROM eclipse-temurin:21-jre
 WORKDIR /app
 COPY --from=java /build/application.jar /app/application.jar
+RUN mkdir -p /app/data/outbox && chown 10001:10001 /app/data/outbox
 USER 10001:10001
 ENV SPRING_PROFILES_ACTIVE=prod
 ENTRYPOINT ["java","-XX:MaxRAMPercentage=70","-jar","/app/application.jar"]

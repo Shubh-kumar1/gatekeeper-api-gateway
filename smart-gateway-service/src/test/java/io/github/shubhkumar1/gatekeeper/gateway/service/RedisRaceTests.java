@@ -67,22 +67,26 @@ class RedisRaceTests {
 
 
     @Test @SuppressWarnings("unchecked")
-    void outboxSurvivesFailureAndReclaimsExpiredLease() {
+    void outboxSurvivesFailureAndReclaimsExpiredLease(@org.junit.jupiter.api.io.TempDir java.nio.file.Path dir) {
         KafkaTemplate<String,String> kafka = mock(KafkaTemplate.class);
         String namespace = UUID.randomUUID().toString();
         String key = "gk:outbox:v1:" + namespace + ":test";
         var metrics = new SimpleMeterRegistry();
-        var first = new AccessEventPublisher(kafka,new ObjectMapper(),clients[0],metrics,"test",namespace);
-        var second = new AccessEventPublisher(kafka,new ObjectMapper(),clients[1],metrics,"test",namespace);
+        var first = new AccessEventPublisher(kafka,new ObjectMapper(),clients[0],metrics,"test",namespace,dir.toString());
+        var second = new AccessEventPublisher(kafka,new ObjectMapper(),clients[1],metrics,"test",namespace,dir.toString());
         var queue = clients[0].opsForZSet();
         try {
-            first.publish(null,"GET",200,"OK",3);
+            var offline = new AccessEventPublisher(kafka,new ObjectMapper(),mock(StringRedisTemplate.class),
+                    metrics,"test",namespace,dir.toString());
+            offline.publish(null,"GET",200,"OK",3);
+            assertEquals(1.0,metrics.counter("gatekeeper.outbox.spooled").count());
             first.publish(null,"GET",503,"BUSY",7);
             when(kafka.send(eq("test"),anyString(),anyString()))
                 .thenReturn(CompletableFuture.completedFuture(null))
                 .thenReturn(CompletableFuture.failedFuture(new IllegalStateException("offline")))
                 .thenReturn(CompletableFuture.completedFuture(null));
             assertThrows(RuntimeException.class,()->ReflectionTestUtils.invokeMethod(first,"drain"));
+            assertEquals(1.0,metrics.counter("gatekeeper.outbox.restored").count());
             assertEquals(1L,queue.zCard(key));
             ReflectionTestUtils.invokeMethod(second,"drain");
             verify(kafka,times(2)).send(eq("test"),anyString(),anyString());

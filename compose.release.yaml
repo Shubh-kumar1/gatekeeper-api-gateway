@@ -23,6 +23,7 @@ services:
       GATEKEEPER_REDIS_URL: ${GATEKEEPER_REDIS_URL:?required}
       GATEKEEPER_KAFKA_SERVERS: ${GATEKEEPER_KAFKA_SERVERS:?required}
   gateway:
+    volumes: [gateway-spool:/app/data/outbox]
     build:
       context: .
       args: {SERVICE: smart-gateway-service}
@@ -54,3 +55,6 @@ services:
     environment:
       GATEKEEPER_MONGODB_URI: ${GATEKEEPER_MONGODB_URI:?required}
       GATEKEEPER_KAFKA_SERVERS: ${GATEKEEPER_KAFKA_SERVERS:?required}
+
+volumes:
+  gateway-spool:

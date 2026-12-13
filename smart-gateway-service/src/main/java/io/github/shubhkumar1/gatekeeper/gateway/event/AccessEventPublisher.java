@@ -4,6 +4,9 @@ import io.github.shubhkumar1.gatekeeper.gateway.dto.GatewayRoute;
 import io.micrometer.core.instrument.Counter;
 import io.micrometer.core.instrument.MeterRegistry;
 import java.time.Instant;
+import java.io.IOException;
+import java.nio.file.*;
+import java.nio.charset.StandardCharsets;
 import java.util.*;
 import java.util.concurrent.*;
 import java.util.concurrent.atomic.*;
@@ -41,15 +44,51 @@ public class AccessEventPublisher {
     private final AtomicBoolean busy = new AtomicBoolean();
     private volatile long resumeAt;
 
+    private final Path spool;
+    private final Counter spooled, restored;
+    private long nextScan;
+
+    private void saveLocal(String id, String payload) throws IOException {
+        Files.createDirectories(spool);
+        Path tmp = spool.resolve(id + ".tmp");
+        Files.writeString(tmp, payload, StandardOpenOption.CREATE_NEW, StandardOpenOption.WRITE,
+                StandardOpenOption.SYNC);
+        Files.move(tmp, spool.resolve(id + ".json"), StandardCopyOption.ATOMIC_MOVE);
+        spooled.increment();
+    }
+
+    private void recoverLocal() throws IOException {
+        if (System.currentTimeMillis() < nextScan) return;
+        nextScan = System.currentTimeMillis() + 500;
+        if (!Files.isDirectory(spool)) return;
+        try (var files = Files.newDirectoryStream(spool, "*.json")) {
+            int remaining = 256;
+            for (Path file : files) {
+                String payload = Files.readString(file);
+                var event = json.readValue(payload, AccessEvent.class);
+                if (!file.getFileName().toString().equals(event.eventId() + ".json"))
+                    throw new IOException("Outbox ID mismatch");
+                redis.opsForZSet().addIfAbsent(key, payload, System.currentTimeMillis());
+                Files.delete(file);
+                restored.increment();
+                if (--remaining == 0) break;
+            }
+        }
+    }
+
     public AccessEventPublisher(KafkaTemplate<String,String> kafka, ObjectMapper json,
             StringRedisTemplate redis, MeterRegistry metrics,
             @Value("${gateway.kafka.access-topic}") String topic,
-            @Value("${GATEKEEPER_OUTBOX_NAMESPACE:default}") String namespace) {
+            @Value("${GATEKEEPER_OUTBOX_NAMESPACE:default}") String namespace,
+            @Value("${GATEKEEPER_SPOOL_DIR:./data/outbox}") String directory) {
         this.kafka = kafka;
         this.json = json;
         this.redis = redis;
         this.topic = topic;
         this.key = "gk:outbox:v1:" + namespace + ":" + topic;
+        spool = Path.of(directory).resolve(UUID.nameUUIDFromBytes(key.getBytes(StandardCharsets.UTF_8)).toString());
+        spooled = metrics.counter("gatekeeper.outbox.spooled");
+        restored = metrics.counter("gatekeeper.outbox.restored");
         accepted = metrics.counter("gatekeeper.outbox.accepted");
         delivered = metrics.counter("gatekeeper.outbox.delivered");
         retries = metrics.counter("gatekeeper.outbox.retries");
@@ -61,9 +100,14 @@ public class AccessEventPublisher {
         var event = new AccessEvent(UUID.randomUUID().toString(), route == null ? null : route.getOrganizationId(),
                 route == null ? null : route.getRouteId(), method, status, outcome, durationMs, Instant.now());
         try {
-            redis.opsForZSet().add(key, json.writeValueAsString(event), System.currentTimeMillis());
+            String payload = json.writeValueAsString(event);
+            try {
+                redis.opsForZSet().add(key, payload, System.currentTimeMillis());
+            } catch (RuntimeException unavailable) {
+                saveLocal(event.eventId(), payload);
+            }
             accepted.increment();
-        } catch (RuntimeException failure) {
+        } catch (RuntimeException | IOException failure) {
             lost.increment();
             LoggerFactory.getLogger(getClass()).error("Outbox enqueue failed for {}", event.eventId());
         }
@@ -86,6 +130,11 @@ public class AccessEventPublisher {
     }
 
     void drain() throws Exception {
+        try {
+            recoverLocal();
+        } catch (IOException | RuntimeException failure) {
+            LoggerFactory.getLogger(getClass()).warn("Disk outbox restoration deferred ({})", failure.getClass().getSimpleName());
+        }
         depth.set(redis.opsForZSet().zCard(key));
         if (depth.get() == 0) return;
         List<?> batch = redis.execute(CLAIM, List.of(key));

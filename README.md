@@ -4,7 +4,7 @@ GateKeeper runs three Java 21 services. Management serves the compiled React das
 
 [Load test results, recovery checks and reproduction guide](performance/README.md)
 
-[Kafka recovery and live outage drill](recovery/README.md)
+[Kafka recovery and live outage drill](recovery/README.md) · [Combined Redis and Kafka failure](recovery/README.md#combined-outage)
 
 ## Self-hosted release
 
