@@ -26,14 +26,23 @@ public class AuthenticationService {
     private final PasswordEncoder passwordEncoder;
     private final JwtEncoder jwtEncoder;
     private final long expirationSeconds;
+    private final String platformHash;
+    private final String gatewayHash;
 
     public AuthenticationService(ManagementUserRepository managementUserRepository,
                                  PasswordEncoder passwordEncoder, JwtEncoder jwtEncoder,
-                                 @Value("${security.jwt.expiration-seconds}") long expirationSeconds) {
+                                 @Value("${security.jwt.expiration-seconds}") long expirationSeconds,
+                                 @Value("${security.platform-password}") String platformPassword,
+                                 @Value("${security.gateway-password}") String gatewayPassword) {
         this.managementUserRepository = managementUserRepository;
         this.passwordEncoder = passwordEncoder;
         this.jwtEncoder = jwtEncoder;
         this.expirationSeconds = expirationSeconds;
+        if (platformPassword.length() < 16 || gatewayPassword.length() < 16 || platformPassword.equals(gatewayPassword)) {
+            throw new IllegalArgumentException("Supply separate platform and gateway passwords of at least 16 characters");
+        }
+        this.platformHash = passwordEncoder.encode(platformPassword);
+        this.gatewayHash = passwordEncoder.encode(gatewayPassword);
     }
 
     @Transactional(readOnly = true)
@@ -42,7 +51,21 @@ public class AuthenticationService {
         ManagementUser user = managementUserRepository.findByUsername(request.getUsername())
                 .orElseThrow(() -> invalidCredentials());
 
-        if(!user.isEnabled() || !passwordEncoder.matches(request.getPassword(), user.getPasswordHash())) {
+        String hash = user.getPasswordHash();
+        if (user.getOrganization() == null) {
+            hash = switch (user.getRole().getName()) {
+                case "PLATFORM_ADMIN" -> {
+                    if (!"platform-admin".equals(user.getUsername())) throw invalidCredentials();
+                    yield platformHash;
+                }
+                case "GATEWAY_SERVICE" -> {
+                    if (!"gateway-service".equals(user.getUsername())) throw invalidCredentials();
+                    yield gatewayHash;
+                }
+                default -> throw invalidCredentials();
+            };
+        }
+        if(!user.isEnabled() || !passwordEncoder.matches(request.getPassword(), hash)) {
             throw invalidCredentials();
         }
 

@@ -2,9 +2,9 @@ import {useCallback, useEffect, useRef, useState} from 'react'
 import type {Entry} from './model'
 
 type Summary = Pick<Entry, 'id' | 'time' | 'path' | 'method' | 'service' | 'status' | 'ms'>
-type Connection = 'Connecting' | 'Gateway live' | 'Feed unavailable'
+type Connection = 'Connecting' | 'Live history' | 'Feed unavailable'
 
-export function useTraffic() {
+export function useTraffic(token: string, logout: (reason: string) => void) {
   const [entries, setEntries] = useState<Entry[]>([])
   const [connection, setConnection] = useState<Connection>('Connecting')
   const details = useRef(new Map<string, Entry>())
@@ -20,10 +20,14 @@ export function useTraffic() {
     let timer: ReturnType<typeof setTimeout>
     async function poll() {
       try {
-        const response = await fetch('/console-traffic', {
-          cache: 'no-store',
+        const response = await fetch('/api/tenant/traffic', {
+          cache: 'no-store', headers: {Authorization: 'Bearer ' + token},
           signal: AbortSignal.any([controller.signal, AbortSignal.timeout(5000)])
         })
+        if (response.status === 401 || response.status === 403) {
+          if (!controller.signal.aborted) logout('Your session ended. Sign in again.')
+          return
+        }
         if (!response.ok) throw Error('Feed unavailable')
         const rows: Summary[] = await response.json()
         if (!Array.isArray(rows)) throw Error('Invalid feed')
@@ -34,7 +38,7 @@ export function useTraffic() {
             ...row, headers: {}, responseHeaders: {}, response: '', body: '', ttfb: 0, metadataOnly: true
           }
         }))
-        setConnection('Gateway live')
+        setConnection('Live history')
       } catch {
         if (!controller.signal.aborted) setConnection('Feed unavailable')
       } finally {
@@ -43,7 +47,7 @@ export function useTraffic() {
     }
     void poll()
     return () => {controller.abort(); clearTimeout(timer)}
-  }, [])
+  }, [token, logout])
 
   return {entries, connection, record}
 }

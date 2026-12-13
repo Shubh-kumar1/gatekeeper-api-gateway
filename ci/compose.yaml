@@ -1,0 +1,12 @@
+services:
+  postgres:
+    image: postgres:18-alpine
+    environment:
+      POSTGRES_USER: gatekeeper
+      POSTGRES_PASSWORD: ${GATEKEEPER_DB_PASSWORD}
+      POSTGRES_DB: gatekeeper_management
+  upstream:
+    image: nginx:stable-alpine
+  kafka:
+    environment:
+      KAFKA_ADVERTISED_LISTENERS: PLAINTEXT://kafka:9092

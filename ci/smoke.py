@@ -1,0 +1,81 @@
+"""Run against the disposable release CI stack with an empty PostgreSQL database."""
+import json
+import os
+import time
+from urllib.error import HTTPError, URLError
+from urllib.request import Request, urlopen
+
+CONTROL = "http://127.0.0.1:18082"
+GATEWAY = "http://127.0.0.1:8080"
+
+
+def request(method, url, data=None, token=None):
+    headers = {"Content-Type": "application/json"}
+    if token:
+        headers["Authorization"] = "Bearer " + token
+    payload = None if data is None else json.dumps(data).encode()
+    try:
+        response = urlopen(Request(url, data=payload, method=method, headers=headers), timeout=10)
+    except HTTPError as error:
+        response = error
+    with response:
+        return response.status, response.headers, response.read()
+
+
+def api(method, path, status, data=None, token=None):
+    result, _, body = request(method, CONTROL + path, data, token)
+    assert result == status, (method, path, result, status)
+    return json.loads(body) if body else None
+
+
+def login(user, password):
+    return api("POST", "/api/auth/login", 200, {"username": user, "password": password})["token"]
+
+
+def ready(url):
+    for _ in range(90):
+        try:
+            if request("GET", url)[0] == 200:
+                return
+        except (OSError, URLError):
+            pass
+        time.sleep(2)
+    raise RuntimeError("Application unavailable: " + url)
+
+
+ready(CONTROL + "/console/index.html")
+ready(GATEWAY + "/health")
+assert request("GET", CONTROL + "/api/tenant/traffic")[0] == 401
+operator = login("platform-admin", os.environ["GATEKEEPER_PLATFORM_PASSWORD"])
+tenant_password = os.environ["CI_TENANT_PASSWORD"]
+org = api("POST", "/api/platform/organizations", 201, {"name": "Release checks", "slug": "release"}, operator)
+org_path = "/api/platform/organizations/" + str(org["id"])
+api("PATCH", org_path + "/status", 200, {"status": "ACTIVE"}, operator)
+api("POST", org_path + "/tenant-admin", 201, {"username": "release-admin", "password": tenant_password}, operator)
+tenant = login("release-admin", tenant_password)
+path = "/release/status"
+api("POST", "/api/tenant/routes", 201, {
+    "routeId": "release-status", "name": "Release status", "pathPattern": path,
+    "targetBaseUrl": "http://upstream", "targetPathPrefix": "/", "allowedMethods": ["GET"],
+    "active": True, "responseTimeoutMs": 5000, "requestsPerMinute": 2
+}, tenant)
+
+for _ in range(50):
+    status, _, _ = request("GET", GATEWAY + path)
+    if status == 200:
+        break
+    assert status == 404, ("gateway", status)
+    time.sleep(1)
+else:
+    raise RuntimeError("Gateway did not load the route")
+assert request("GET", GATEWAY + path)[0] == 200
+status, headers, _ = request("GET", GATEWAY + path)
+assert status == 429 and int(headers["Retry-After"]) > 0
+for _ in range(10):
+    rows = api("GET", "/api/tenant/traffic", 200, token=tenant)
+    if any(row["id"] == headers["X-GateKeeper-Request-Id"] and row["status"] == 429 for row in rows):
+        break
+    time.sleep(1)
+else:
+    raise RuntimeError("Tenant history is missing the rate-limit response")
+print("Verified sign-in, forwarding, Redis rate limiting and scoped traffic history")

@@ -1,0 +1,20 @@
+FROM node:22-alpine AS console
+WORKDIR /build/frontend
+COPY frontend/package*.json ./
+RUN npm ci
+COPY frontend/ ./
+RUN npm run build
+
+FROM maven:3.9-eclipse-temurin-21 AS java
+ARG SERVICE
+WORKDIR /build
+COPY --from=console /build/frontend/dist frontend/dist
+COPY ${SERVICE}/ ${SERVICE}/
+RUN mvn -B -ntp -f ${SERVICE}/pom.xml verify && cp ${SERVICE}/target/*.jar /build/application.jar
+
+FROM eclipse-temurin:21-jre
+WORKDIR /app
+COPY --from=java /build/application.jar /app/application.jar
+USER 10001:10001
+ENV SPRING_PROFILES_ACTIVE=prod
+ENTRYPOINT ["java","-XX:MaxRAMPercentage=70","-jar","/app/application.jar"]

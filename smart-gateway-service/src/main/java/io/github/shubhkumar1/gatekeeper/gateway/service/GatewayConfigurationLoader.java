@@ -27,7 +27,8 @@ public class GatewayConfigurationLoader implements ApplicationRunner {
        refresh();
     }
 
-    public void refresh() {
+    @org.springframework.scheduling.annotation.Scheduled(fixedDelayString = "${gateway.config.refresh-ms:30000}", initialDelayString = "${gateway.config.refresh-ms:30000}")
+    public synchronized void refresh() {
         List<GatewayRoute> routes = managementApiClient.fetchActiveRoutes();
 
         routeRegistry.replaceAll(routes);

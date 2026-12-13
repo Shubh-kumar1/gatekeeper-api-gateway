@@ -81,14 +81,6 @@
                 }
             });
         });
-
-        document.querySelectorAll(".demo-login").forEach(function(button) {
-            button.addEventListener("click", function() {
-                elements.loginUsername.value = button.dataset.username;
-                elements.loginPassword.value = button.dataset.password;
-                elements.loginPassword.focus();
-            });
-        });
     }
 
     function restoreSession() {

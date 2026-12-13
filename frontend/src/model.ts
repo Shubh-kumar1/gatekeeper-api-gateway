@@ -5,8 +5,8 @@ export const percentile=(values:number[],p:number)=>values.length?[...values].so
 export function stamp(t:number){return new Date(t).toLocaleTimeString('en-GB',{hour12:false})}
 export function matches(r:Route,path:string){return r.pathPattern===path || (r.pathPattern.endsWith('/**') && (path===r.pathPattern.slice(0,-3)||path.startsWith(r.pathPattern.slice(0,-2))))}
 export async function management(path:string,token:string,method='GET',data?:unknown){
-  const res=await fetch('/management/api/'+path,{method,headers:{'Content-Type':'application/json',...(token?{Authorization:'Bearer '+token}:{})},body:data===undefined?undefined:JSON.stringify(data),signal:AbortSignal.timeout(12000)})
+  const res=await fetch('/api/'+path,{method,headers:{'Content-Type':'application/json',...(token?{Authorization:'Bearer '+token}:{})},body:data===undefined?undefined:JSON.stringify(data),signal:AbortSignal.timeout(12000)})
   if(!res.ok){const e=await res.json().catch(()=>null);throw Error(e?.message||'Management API returned HTTP '+res.status)}
   return res.status===204?null:res.json()
 }
-export function curl(e:Entry){const q=(s:string)=>"'"+s.replaceAll("'","'\"'\"'")+"'";return ['curl -X '+e.method,q(location.origin+'/gateway'+e.path),...Object.entries(e.headers).map(([k,v])=>'-H '+q(k+': '+v)),...(e.body?['--data-raw '+q(e.body)]:[])].join(' ')}
+export function curl(e:Entry,gatewayOrigin:string){const q=(s:string)=>"'"+s.replaceAll("'","'\"'\"'")+"'";return ['curl -X '+e.method,q(gatewayOrigin+e.path),...Object.entries(e.headers).map(([k,v])=>'-H '+q(k+': '+v)),...(e.body?['--data-raw '+q(e.body)]:[])].join(' ')}

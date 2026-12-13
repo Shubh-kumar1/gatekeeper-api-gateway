@@ -18,8 +18,9 @@ import org.springframework.mock.web.MockHttpServletRequest;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
-@SpringBootTest(properties = {"spring.kafka.admin.auto-create=false", "spring.kafka.listener.auto-startup=false"})
+@SpringBootTest(properties = {"management.api.password=integration-gateway-only", "spring.kafka.admin.auto-create=false", "spring.kafka.listener.auto-startup=false"})
 class SmartGatewayServiceApplicationTests {
+    @MockitoBean io.github.shubhkumar1.gatekeeper.gateway.config.UpstreamPolicy approved;
     @MockitoBean ManagementApiClient management;
     @MockitoBean AccessEventPublisher events;
     @Autowired RouteRegistry registry;
@@ -37,8 +38,11 @@ class SmartGatewayServiceApplicationTests {
             try (var body = exchange.getResponseBody()) { body.write(response); }
         });
         upstream.start();
+        org.mockito.Mockito.when(approved.permits(org.mockito.ArgumentMatchers.eq(1L), org.mockito.ArgumentMatchers.any()))
+                .thenReturn(true);
         try {
             GatewayRoute route = new GatewayRoute();
+            route.setOrganizationId(1L);
             route.setPathPattern("/orders/**");
             route.setTargetBaseUrl("http://127.0.0.1:" + upstream.getAddress().getPort() + "/api");
             route.setTargetPathPrefix("/v1");

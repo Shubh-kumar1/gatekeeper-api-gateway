@@ -1,0 +1,41 @@
+name: Verify release
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    env:
+      COMPOSE_FILE: compose.yaml:ci/compose.yaml:compose.release.yaml
+      GATEKEEPER_DB_URL: jdbc:postgresql://postgres:5432/gatekeeper_management
+      GATEKEEPER_DB_USER: gatekeeper
+      GATEKEEPER_REDIS_URL: redis://redis:6379
+      GATEKEEPER_KAFKA_SERVERS: kafka:9092
+      GATEKEEPER_MONGODB_URI: mongodb://mongodb:27017/gatekeeper_analytics
+      GATEKEEPER_CONSOLE_ORIGINS: http://127.0.0.1:18082
+      GATEKEEPER_PUBLIC_GATEWAY_ORIGIN: http://127.0.0.1:8080
+      GATEKEEPER_ALLOWED_UPSTREAMS: 1=http://upstream
+    steps:
+      - uses: actions/checkout@v4
+      - name: Generate disposable credentials
+        shell: python
+        run: |
+          import os, secrets
+          with open(os.environ["GITHUB_ENV"], "a") as output:
+              for name in ("GATEKEEPER_DB_PASSWORD", "GATEKEEPER_GATEWAY_PASSWORD", "GATEKEEPER_PLATFORM_PASSWORD", "GATEKEEPER_JWT_SECRET", "CI_TENANT_PASSWORD"):
+                  print(name + "=" + secrets.token_hex(32), file=output)
+      - run: docker compose config --quiet
+      - run: docker compose up --build -d
+      - run: python3 ci/smoke.py
+      - name: Verify Kafka delivery to MongoDB
+        run: |
+          for attempt in $(seq 1 45); do
+            if docker compose exec -T mongodb mongosh --quiet gatekeeper_analytics --eval 'quit(db.gateway_access_events.countDocuments({routeId:"release-status",status:429}) > 0 ? 0 : 1)'; then exit 0; fi
+            sleep 2
+          done
+          exit 1
+      - if: failure()
+        run: docker compose ps -a
+      - if: always()
+        run: docker compose down -v

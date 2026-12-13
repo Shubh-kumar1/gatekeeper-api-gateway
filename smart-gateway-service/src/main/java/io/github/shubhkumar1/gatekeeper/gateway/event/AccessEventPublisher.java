@@ -28,6 +28,7 @@ public class AccessEventPublisher {
         this.topic = topic;
     }
 
+    @org.springframework.scheduling.annotation.Async("accessEventExecutor")
     public void publish(GatewayRoute route, String method, int status, String outcome, long durationMs) {
         var event = new AccessEvent(UUID.randomUUID().toString(), route == null ? null : route.getOrganizationId(),
                 route == null ? null : route.getRouteId(), method, status, outcome, durationMs, Instant.now());

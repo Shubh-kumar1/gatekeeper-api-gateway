@@ -1,5 +1,6 @@
 package io.github.shubhkumar1.gatekeeper.gateway.service;
 
+import io.github.shubhkumar1.gatekeeper.gateway.config.UpstreamPolicy;
 import io.github.shubhkumar1.gatekeeper.gateway.event.LocalTrafficMonitor;
 import io.github.shubhkumar1.gatekeeper.gateway.exception.GatewayPolicyException;
 import io.github.shubhkumar1.gatekeeper.gateway.model.CompiledRoute;
@@ -23,6 +24,12 @@ import org.springframework.stereotype.Component;
 
 @Component
 public class UpstreamProxy {
+    private final UpstreamPolicy policy;
+
+    public UpstreamProxy(UpstreamPolicy policy) {
+        this.policy = policy;
+    }
+
     private static final Set<String> NON_FORWARDABLE = Set.of("connection", "keep-alive", "proxy-authenticate",
             "proxy-authorization", "proxy-connection", "te", "trailer", "transfer-encoding", "upgrade", "host",
             "content-length", "expect", "http2-settings", "x-gatekeeper-request-id", "x-gatekeeper-console-key");
@@ -42,13 +49,16 @@ public class UpstreamProxy {
             headers.set("X-Correlation-ID", correlationId);
 
             URI destination = target(compiled, request);
+            if (!policy.permits(route.getOrganizationId(), destination)) {
+                throw new GatewayPolicyException(HttpStatus.FORBIDDEN, "Upstream is not approved for this tenant", "UPSTREAM_DENIED");
+            }
             request.setAttribute(LocalTrafficMonitor.UPSTREAM, destination.getHost());
             var outbound = HttpRequest.newBuilder(destination)
                     .timeout(Duration.ofMillis(route.getResponseTimeoutMs()))
                     .method(request.getMethod(), body.length == 0
                             ? HttpRequest.BodyPublishers.noBody() : HttpRequest.BodyPublishers.ofByteArray(body));
             headers.forEach((name, values) -> values.forEach(value -> outbound.header(name, value)));
-            var response = client.send(outbound.build(), HttpResponse.BodyHandlers.ofByteArray());
+            var response = client.send(outbound.build(), info -> new LimitedBodySubscriber(10L * 1024 * 1024));
 
             var responseHeaders = new HttpHeaders();
             response.headers().map().forEach(responseHeaders::addAll);

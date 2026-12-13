@@ -1,0 +1,52 @@
+services:
+  management:
+    build:
+      context: .
+      args: {SERVICE: api-management-service}
+    restart: unless-stopped
+    read_only: true
+    tmpfs: [/tmp]
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    ports: ["127.0.0.1:18082:8081"]
+    environment:
+      GATEKEEPER_BIND_ADDRESS: 0.0.0.0
+      GATEKEEPER_DB_URL: ${GATEKEEPER_DB_URL:?required}
+      GATEKEEPER_DB_USER: ${GATEKEEPER_DB_USER:?required}
+      GATEKEEPER_DB_PASSWORD: ${GATEKEEPER_DB_PASSWORD:?required}
+      GATEKEEPER_JWT_SECRET: ${GATEKEEPER_JWT_SECRET:?required}
+      GATEKEEPER_PLATFORM_PASSWORD: ${GATEKEEPER_PLATFORM_PASSWORD:?required}
+      GATEKEEPER_GATEWAY_PASSWORD: ${GATEKEEPER_GATEWAY_PASSWORD:?required}
+      GATEKEEPER_PUBLIC_GATEWAY_ORIGIN: ${GATEKEEPER_PUBLIC_GATEWAY_ORIGIN:?required}
+      GATEKEEPER_REDIS_URL: ${GATEKEEPER_REDIS_URL:?required}
+      GATEKEEPER_KAFKA_SERVERS: ${GATEKEEPER_KAFKA_SERVERS:?required}
+  gateway:
+    build:
+      context: .
+      args: {SERVICE: smart-gateway-service}
+    restart: unless-stopped
+    read_only: true
+    tmpfs: [/tmp]
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    ports: ["127.0.0.1:8080:8080"]
+    environment:
+      GATEKEEPER_BIND_ADDRESS: 0.0.0.0
+      GATEKEEPER_MANAGEMENT_URL: http://management:8081
+      GATEKEEPER_GATEWAY_PASSWORD: ${GATEKEEPER_GATEWAY_PASSWORD:?required}
+      GATEKEEPER_CONSOLE_ORIGINS: ${GATEKEEPER_CONSOLE_ORIGINS:?required}
+      GATEKEEPER_ALLOWED_UPSTREAMS: ${GATEKEEPER_ALLOWED_UPSTREAMS:?required}
+      GATEKEEPER_REDIS_URL: ${GATEKEEPER_REDIS_URL:?required}
+      GATEKEEPER_KAFKA_SERVERS: ${GATEKEEPER_KAFKA_SERVERS:?required}
+  analytics:
+    build:
+      context: .
+      args: {SERVICE: analytics-service}
+    read_only: true
+    tmpfs: [/tmp]
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    restart: unless-stopped
+    environment:
+      GATEKEEPER_MONGODB_URI: ${GATEKEEPER_MONGODB_URI:?required}
+      GATEKEEPER_KAFKA_SERVERS: ${GATEKEEPER_KAFKA_SERVERS:?required}

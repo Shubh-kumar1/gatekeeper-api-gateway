@@ -25,7 +25,10 @@ public class ManagementApiClient {
     public ManagementApiClient(@Value("${management.api.base-url}") String baseUrl,
                                @Value("${management.api.username}") String username,
                                @Value("${management.api.password}") String password) {
-        this.restClient = RestClient.builder().baseUrl(baseUrl).build();
+        var factory = new org.springframework.http.client.SimpleClientHttpRequestFactory();
+        factory.setConnectTimeout(3000);
+        factory.setReadTimeout(5000);
+        this.restClient = RestClient.builder().baseUrl(baseUrl).requestFactory(factory).build();
         this.username = username;
         this.password = password;
     }
