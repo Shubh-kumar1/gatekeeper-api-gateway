@@ -1,5 +1,5 @@
 export type Route = {id:number; routeId:string; name:string; pathPattern:string; targetBaseUrl:string; active:boolean; allowedMethods:string[]; requestsPerMinute:number|null; [field:string]:unknown}
-export type Entry = {id:string; time:number; path:string; method:string; service:string; status:number; ms:number; headers:Record<string,string>; responseHeaders:Record<string,string>; body:string; response:string; ttfb:number; metadataOnly?:boolean; browserMs?:number}
+export type Entry = {id:string; time:number; path:string; method:string; service:string; status:number; ms:number; headers:Record<string,string>; responseHeaders:Record<string,string>; body:string; response:string; ttfb:number; circuit?:string; attempts?:number; metadataOnly?:boolean; browserMs?:number}
 export function hostname(url:string){try{return new URL(url).hostname}catch{return url}}
 export const percentile=(values:number[],p:number)=>values.length?[...values].sort((a,b)=>a-b)[Math.ceil(values.length*p)-1]:0
 export function stamp(t:number){return new Date(t).toLocaleTimeString('en-GB',{hour12:false})}

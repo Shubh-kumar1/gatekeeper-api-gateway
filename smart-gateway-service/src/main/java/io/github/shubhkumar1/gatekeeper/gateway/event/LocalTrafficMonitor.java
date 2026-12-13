@@ -18,6 +18,7 @@ import tools.jackson.databind.ObjectMapper;
 
 @Component
 public class LocalTrafficMonitor extends OncePerRequestFilter {
+    public static final String CIRCUIT = "gateway.circuit", ATTEMPTS = "gateway.attempts";
     public static final String UPSTREAM = LocalTrafficMonitor.class.getName() + ".upstream";
     public static final String TENANT = LocalTrafficMonitor.class.getName() + ".tenant";
     private static final Logger LOG = LoggerFactory.getLogger(LocalTrafficMonitor.class);
@@ -29,7 +30,7 @@ public class LocalTrafficMonitor extends OncePerRequestFilter {
 
     private final StringRedisTemplate redis;
     private final ObjectMapper json;
-    public record RequestRecord(String id, long time, String path, String method, String service, int status, long ms) {}
+    public record RequestRecord(String id, long time, String path, String method, String service, int status, long ms, Object circuit, Object attempts) {}
 
     public LocalTrafficMonitor(StringRedisTemplate redis, ObjectMapper json) {
         this.redis = redis;
@@ -56,7 +57,7 @@ public class LocalTrafficMonitor extends OncePerRequestFilter {
                 Object upstream = request.getAttribute(UPSTREAM);
                 var row = new RequestRecord(id, System.currentTimeMillis(), request.getRequestURI(), request.getMethod(),
                         upstream == null ? "gateway" : upstream.toString(), status,
-                        TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - start));
+                        TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - start), request.getAttribute(CIRCUIT), request.getAttribute(ATTEMPTS));
                 try {
                     redis.execute(APPEND, List.of("gateway:traffic:" + organizationId), json.writeValueAsString(row));
                 } catch (RuntimeException unavailable) {

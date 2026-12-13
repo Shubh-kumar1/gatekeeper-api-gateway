@@ -96,6 +96,10 @@ public class GatewayService {
 
     private byte[] readBody(HttpServletRequest request) {
         try {
+            if (request.getContentLengthLong() > MAX_REQUEST_BYTES) {
+                throw new GatewayPolicyException(HttpStatus.CONTENT_TOO_LARGE,
+                        "Request body exceeds 10 MiB", "REQUEST_TOO_LARGE");
+            }
             byte[] body = request.getInputStream().readNBytes(MAX_REQUEST_BYTES + 1);
             if (body.length <= MAX_REQUEST_BYTES) return body;
         } catch (IOException failure) {

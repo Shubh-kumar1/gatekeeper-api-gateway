@@ -13,6 +13,10 @@ import java.util.concurrent.atomic.AtomicReference;
 @Service
 public class RouteRegistry {
 
+    private final UpstreamProxy proxy;
+
+    public RouteRegistry(UpstreamProxy proxy) { this.proxy = proxy; }
+
     private final PathPatternParser parser = new PathPatternParser();
 
     private final AtomicReference<List<CompiledRoute>> routes =
@@ -39,6 +43,7 @@ public class RouteRegistry {
         });
 
         routes.set(Collections.unmodifiableList(compiledRoutes));
+        proxy.retain(compiledRoutes);
     }
 
     public Optional<CompiledRoute> find(String requestPath) {

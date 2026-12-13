@@ -35,6 +35,11 @@ jobs:
             sleep 2
           done
           exit 1
+      - name: Verify invalid analytics events reach the dead-letter topic
+        run: |
+          marker="invalid-event-$GITHUB_RUN_ID"
+          echo "$marker" | docker compose exec -T kafka /opt/kafka/bin/kafka-console-producer.sh --bootstrap-server kafka:9092 --topic gateway-access-events
+          docker compose exec -T kafka /opt/kafka/bin/kafka-console-consumer.sh --bootstrap-server kafka:9092 --topic gateway-access-events.DLT --from-beginning --timeout-ms 60000 --max-messages 1 | grep -Fx "$marker"
       - if: failure()
         run: docker compose ps -a
       - if: always()

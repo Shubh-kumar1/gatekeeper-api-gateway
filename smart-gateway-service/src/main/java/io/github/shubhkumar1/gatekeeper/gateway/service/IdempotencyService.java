@@ -72,7 +72,21 @@ public class IdempotencyService {
         }
 
         // If an upstream call fails ambiguously, retain the claim rather than sending the same write again.
-        var result = forward.get();
+        ResponseEntity<byte[]> result;
+        try {
+            result = forward.get();
+        } catch (GatewayPolicyException failure) {
+            if ("CIRCUIT_OPEN".equals(failure.getOutcome()) || "ROUTE_BUSY".equals(failure.getOutcome())) {
+                try {
+                    redis.execute(new DefaultRedisScript<Long>(
+                            "if redis.call('GET',KEYS[1]) == ARGV[1] then return redis.call('DEL',KEYS[1]) end return 0",
+                            Long.class), List.of(redisKey), claim);
+                } catch (DataAccessException unavailable) {
+                    LOG.warn("Could not release unused claim for route {}", route.getId());
+                }
+            }
+            throw failure;
+        }
         var saved = new SavedResponse(fingerprint, result.getStatusCode().value(),
                 result.getHeaders().asMultiValueMap(), result.getBody());
         try {

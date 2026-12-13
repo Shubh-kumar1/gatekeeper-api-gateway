@@ -1,7 +1,7 @@
 import {useCallback, useEffect, useRef, useState} from 'react'
 import type {Entry} from './model'
 
-type Summary = Pick<Entry, 'id' | 'time' | 'path' | 'method' | 'service' | 'status' | 'ms'>
+type Summary = Pick<Entry, 'id' | 'time' | 'path' | 'method' | 'service' | 'status' | 'ms' | 'circuit' | 'attempts'>
 type Connection = 'Connecting' | 'Live history' | 'Feed unavailable'
 
 export function useTraffic(token: string, logout: (reason: string) => void) {
@@ -34,7 +34,7 @@ export function useTraffic(token: string, logout: (reason: string) => void) {
         if (controller.signal.aborted) return
         setEntries(rows.map(row => {
           const detail = details.current.get(row.id)
-          return detail ? {...detail, service: row.service, time: row.time, ms: row.ms, browserMs: detail.ms} : {
+          return detail ? {...detail, circuit: row.circuit, attempts: row.attempts, service: row.service, time: row.time, ms: row.ms, browserMs: detail.ms} : {
             ...row, headers: {}, responseHeaders: {}, response: '', body: '', ttfb: 0, metadataOnly: true
           }
         }))

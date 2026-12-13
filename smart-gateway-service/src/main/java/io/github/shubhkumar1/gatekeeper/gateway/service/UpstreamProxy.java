@@ -25,6 +25,16 @@ import org.springframework.stereotype.Component;
 @Component
 public class UpstreamProxy {
     private final UpstreamPolicy policy;
+    private record Key(Long tenant, String route, String origin) {}
+    private final java.util.Map<Key, RouteGuard> guards = new java.util.concurrent.ConcurrentHashMap<>();
+    private static Key key(CompiledRoute compiled) {
+        var r = compiled.getGatewayRoute();
+        return new Key(r.getOrganizationId(), r.getRouteId(), r.getTargetBaseUrl());
+    }
+
+    void retain(java.util.List<CompiledRoute> routes) {
+        guards.keySet().retainAll(routes.stream().map(UpstreamProxy::key).collect(java.util.stream.Collectors.toSet()));
+    }
 
     public UpstreamProxy(UpstreamPolicy policy) {
         this.policy = policy;
@@ -39,6 +49,22 @@ public class UpstreamProxy {
     public ResponseEntity<byte[]> forward(CompiledRoute compiled, HttpServletRequest request,
                                           byte[] body, String correlationId) {
         var route = compiled.getGatewayRoute();
+        URI destination;
+        try {
+            destination = target(compiled, request);
+        } catch (IllegalArgumentException invalid) {
+            throw unavailable();
+        }
+        if (!policy.permits(route.getOrganizationId(), destination)) {
+            throw new GatewayPolicyException(HttpStatus.FORBIDDEN, "Upstream is not approved for this tenant", "UPSTREAM_DENIED");
+        }
+        return guards.computeIfAbsent(key(compiled), ignored -> new RouteGuard())
+                .execute(request, route.getResponseTimeoutMs(),
+                        left -> send(compiled, request, body, correlationId, left, destination));
+    }
+
+    private ResponseEntity<byte[]> send(CompiledRoute compiled, HttpServletRequest request,
+                                         byte[] body, String correlationId, long left, URI destination) {
         try {
             HttpHeaders headers = new HttpHeaders();
             Collections.list(request.getHeaderNames()).forEach(name ->
@@ -48,17 +74,24 @@ public class UpstreamProxy {
             filter(headers);
             headers.set("X-Correlation-ID", correlationId);
 
-            URI destination = target(compiled, request);
-            if (!policy.permits(route.getOrganizationId(), destination)) {
-                throw new GatewayPolicyException(HttpStatus.FORBIDDEN, "Upstream is not approved for this tenant", "UPSTREAM_DENIED");
-            }
             request.setAttribute(LocalTrafficMonitor.UPSTREAM, destination.getHost());
             var outbound = HttpRequest.newBuilder(destination)
-                    .timeout(Duration.ofMillis(route.getResponseTimeoutMs()))
+                    .timeout(Duration.ofMillis(left))
                     .method(request.getMethod(), body.length == 0
                             ? HttpRequest.BodyPublishers.noBody() : HttpRequest.BodyPublishers.ofByteArray(body));
             headers.forEach((name, values) -> values.forEach(value -> outbound.header(name, value)));
-            var response = client.send(outbound.build(), info -> new LimitedBodySubscriber(10L * 1024 * 1024));
+            var pending = client.sendAsync(outbound.build(), info -> new LimitedBodySubscriber(10L * 1024 * 1024));
+            HttpResponse<byte[]> response;
+            try {
+                response = pending.get(left, java.util.concurrent.TimeUnit.MILLISECONDS);
+            } catch (java.util.concurrent.TimeoutException timedOut) {
+                throw new HttpTimeoutException("Response deadline");
+            } catch (java.util.concurrent.ExecutionException failure) {
+                if (failure.getCause() instanceof HttpTimeoutException timeout) throw timeout;
+                throw new IOException(failure);
+            } finally {
+                if (!pending.isDone()) pending.cancel(true);
+            }
 
             var responseHeaders = new HttpHeaders();
             response.headers().map().forEach(responseHeaders::addAll);

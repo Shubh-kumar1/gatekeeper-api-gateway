@@ -48,3 +48,25 @@ Create an active GET route for the `edge-tools` organization with path `/edge-to
 - Rate limits use the immediate TCP peer's IP address. Behind a reverse proxy that can group callers into the same bucket. Configure and verify the trusted network boundary before relying on per-end-user-IP quotas.
 - Access-event delivery is best effort. A bounded Kafka work queue protects request threads. The analytics consumer writes by event ID so redelivery updates the same MongoDB document. Use a durable delivery design for billing-grade accounting.
 - Restrict access to application, cache, database and broker networks. Set retention, backups, restore testing, alerts, and load targets for the actual deployment. GateKeeper health endpoints identify the running services. Validate end-to-end dependencies before sending production traffic.
+
+## Resilience and recovery drill
+
+Each gateway process limits a tenant/route/origin to 12 concurrent forwards including retries.
+Three consecutive logical failures (5xx or transport failure) open its circuit for 15 seconds.
+The first caller after cooldown probes once. Success closes the circuit, failure restarts cooldown.
+The console shows observed outcomes per recent path, not a cluster-wide state.
+GET and HEAD can retry transport errors and 502/503/504 twice with randomized 25–50 ms
+then 50–100 ms backoff inside the route deadline. Retry-After suppresses status retries.
+Writes never enter the application retry loop. Redis policy checks fail closed.
+Request and response limits are 10 MiB. Allow 30 seconds per shutdown phase.
+
+Run node demo/breaker.cjs on loopback, approve http://127.0.0.1:18089 for the test tenant
+and map GET /edge-tools/recovery to /health with 3000 ms timeout and 60 requests/minute.
+Run node demo/recovery.cjs 18088 with your gateway port while watching Overview.
+Exclude the fixture and its allowlist entry from production.
+
+Provision a restricted analytics dead-letter topic named after the access topic with suffix
+.DLT and allow the analytics producer to write there. Retryable consumer failures get
+three exponential delays starting at 250 ms. Failed dead-letter sends propagate for redelivery.
+Monitor backlog, fix the cause and replay validated records with original event IDs.
+This does not protect events lost before Kafka accepts them.
