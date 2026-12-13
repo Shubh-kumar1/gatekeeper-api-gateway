@@ -99,3 +99,33 @@ The base Compose file expects TLS termination at a deployment proxy. Leave
 GATEKEEPER_TRUSTED_PROXIES empty for direct connections. Otherwise list exact proxy
 peer addresses and configure the proxy to overwrite X-Forwarded-For with one client IP.
 The gateway ignores forwarding headers from other peers. Login quotas use the immediate peer.
+
+## Releases
+
+Open Releases in the tenant console. Blue is the route's existing origin. Configure
+GATEKEEPER_CANDIDATES on management as comma-separated tenantId:routeId=origin
+entries. Include both origins in GATEKEEPER_ALLOWED_UPSTREAMS on each gateway.
+All replicas must run the release-aware gateway and use the same persistent Redis
+with no eviction of policy keys. Use this setup on a single trusted deployment.
+If Redis cannot resolve policy, the gateway returns 503. Losing Redis data removes
+tenant budgets and reverts releases to the route defaults. Avoid mixed-version fleets.
+
+For the local example run node demo/catalog.cjs. Set CATALOG_FAILURE_FILE to a
+path outside the repository before starting that process. Map GET /edge-tools/catalog
+to http://127.0.0.1:18303 with prefix /products. Use candidate
+1:catalog=http://127.0.0.1:18304 for organization 1. Apply 20 percent. Every fifth
+eligible call goes to green. Set the split to 100 for blue-green cutover or 0 for
+manual rollback. Three consecutive green upstream failures switch subsequent calls
+to blue. In-flight calls finish. To exercise failure, create the marker file and
+send 15 requests with ?fresh=1 at 20 percent. Remove the marker to recover the fixture.
+
+Release counters reset on apply. Configuration updates invalidate the split and cache
+when the gateway loads the new route version. Restoring a snapshot creates another
+version. Tenant quotas are fixed 60-second windows shared across routes after
+authorization, excluding idempotency replays. Zero disables the quota.
+
+Caching requires a positive TTL up to 300 seconds and upstream opt-in via
+X-GateKeeper-Cache: public. Only opt in invariant JSON responses. Credential headers,
+queries, request bodies, route header rules, Set-Cookie, Vary, Content-Encoding
+and Cache-Control disable reuse. Hits return the body with JSON type and no-store.
+The cache does not replay arbitrary upstream headers. Blue and green use separate keys.

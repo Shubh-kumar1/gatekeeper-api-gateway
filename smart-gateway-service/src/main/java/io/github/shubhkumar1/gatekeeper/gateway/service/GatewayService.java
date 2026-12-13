@@ -31,9 +31,11 @@ public class GatewayService {
     private final IdempotencyService idempotency;
     private final AccessEventPublisher events;
     private final ClientPolicy clients;
+    private final ReleasePolicy releases;
 
     public GatewayService(RouteRegistry routes, ObjectMapper json, RateLimitService rateLimit, UpstreamProxy proxy,
-                          IdempotencyService idempotency, AccessEventPublisher events, ClientPolicy clients) {
+                          IdempotencyService idempotency, AccessEventPublisher events, ClientPolicy clients, ReleasePolicy releases) {
+        this.releases = releases;
         this.routes = routes;
         this.json = json;
         this.rateLimit = rateLimit;
@@ -74,7 +76,8 @@ public class GatewayService {
 
             clients.authorize(route, request);
             byte[] body = readBody(request);
-            result = idempotency.execute(route, request, body, () -> proxy.forward(compiled, request, body, correlationId));
+            result = idempotency.execute(route, request, body, () -> releases.dispatch(compiled, request, body,
+                    origin -> proxy.forward(compiled, request, body, correlationId, origin)));
             outcome = result.getHeaders().containsHeader("Idempotency-Replayed") ? "REPLAYED" : "FORWARDED";
         } catch (GatewayPolicyException failure) {
             outcome = failure.getOutcome();
@@ -88,6 +91,13 @@ public class GatewayService {
         headers.putAll(result.getHeaders());
         headers.putAll(policy);
         headers.set("X-Correlation-ID", correlationId);
+        headers.remove("X-GateKeeper-Cache");
+        headers.remove("X-GateKeeper-Release");
+        if (request.getAttribute("release.retry") instanceof String retry) headers.set("Retry-After", retry);
+        if (request.getAttribute("release.color") instanceof String color) {
+            headers.set("X-GateKeeper-Release", color);
+            headers.set("X-GateKeeper-Cache", (String)request.getAttribute("release.cache"));
+        }
         try {
             events.publish(route, request.getMethod(), result.getStatusCode().value(), outcome,
                 TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - started));

@@ -15,3 +15,15 @@
 .history{display:flex;gap:16px;flex-wrap:wrap;font-size:13px;padding:10px 0 15px}.traceLink{color:#006758;font-weight:600;margin-left:8px}
 
 .keyList{border-top:1px solid #ccd2ca;margin-top:20px;padding-top:12px}.keyList .row{flex-wrap:wrap;margin:10px 0}.keyList code{font-size:12px}
+
+.release{max-width:900px}.releaseBox{background:#fff;border:1px solid #ccd2ca;margin:12px 0;padding:18px}
+.release .split,.release .counts{display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;align-items:center;margin:10px 0;font-size:13px}
+.release .meter{background:#343b37;height:8px;display:flex;justify-content:flex-end}
+.release .meter div{background:#007363;transition:width .35s}
+.release .counts{padding:14px 0;border-block:1px solid #ddd}
+.release strong{font:20px monospace;display:block;margin-top:6px}
+.release p{font-size:13px;color:#4b544f}.release fieldset{border:0;padding:0;margin:0;min-width:0}
+.release label{font-size:13px;display:block;margin:12px 0}
+.release input[type=range]{display:block;width:100%;accent-color:#006758}
+.release input[type=number]{width:105px;padding:6px}.release .row{flex-wrap:wrap}
+.release button{padding:7px 10px;border:1px solid #bac8bf}.release code{overflow-wrap:anywhere}

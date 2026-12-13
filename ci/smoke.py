@@ -56,6 +56,11 @@ org_path = "/api/platform/organizations/" + str(org["id"])
 api("PATCH", org_path + "/status", 200, {"status": "ACTIVE"}, operator)
 api("POST", org_path + "/tenant-admin", 201, {"username": "release-admin", "password": tenant_password}, operator)
 tenant = login("release-admin", tenant_password)
+catalog = api("POST", "/api/tenant/routes", 201, {
+    "routeId": "release-catalog", "name": "Catalog", "pathPattern": "/release/catalog",
+    "targetBaseUrl": "http://upstream", "targetPathPrefix": "/", "allowedMethods": ["GET"],
+    "active": True, "responseTimeoutMs": 5000, "requestsPerMinute": 100
+}, tenant)
 private = api("POST", "/api/tenant/routes", 201, {
     "routeId": "private-status", "name": "Private status", "pathPattern": "/release/private",
     "targetBaseUrl": "http://upstream", "targetPathPrefix": "/", "allowedMethods": ["GET"],
@@ -102,6 +107,21 @@ key = api("POST", "/api/tenant/keys", 201, {"route": private["id"]}, tenant)
 assert request("GET", protected, key=key["secret"])[0] == 200
 api("DELETE", "/api/tenant/keys/" + key["id"], 204, token=tenant)
 assert request("GET", protected, key=key["secret"])[0] == 401
+release = "/api/tenant/releases/" + str(catalog["id"])
+target = GATEWAY + "/release/catalog"
+change = {"revision": "0", "version": catalog["configurationVersion"], "weight": 20, "ttl": 60}
+api("PUT", release, 200, change, tenant)
+batch = [request("GET", target) for _ in range(10)]
+assert all(status == 200 for status, _, _ in batch)
+assert sum(h["X-GateKeeper-Release"] == "green" for _, h, _ in batch) == 2
+assert batch[9][1]["X-GateKeeper-Cache"] == "HIT"
+assert [request("GET", target + "?down=1")[0] for _ in range(15)] == [200, 200, 200, 200, 500] * 3
+assert api("GET", release, 200, token=tenant)["state"]["state"] == "ROLLED_BACK"
+assert request("GET", target)[1]["X-GateKeeper-Release"] == "blue"
+api("PUT", "/api/tenant/releases/quota", 200, {"limit": 1}, tenant)
+assert request("GET", target)[0] == 200
+assert request("GET", target)[0] == 429
+api("PUT", "/api/tenant/releases/quota", 200, {"limit": 0}, tenant)
 api("POST", "/api/auth/logout", 204, token=tenant)
 assert request("GET", CONTROL + "/api/tenant/routes", token=tenant)[0] == 401
 print("Verified protected route, key revocation and session revocation")

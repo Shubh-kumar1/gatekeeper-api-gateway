@@ -31,7 +31,7 @@ public class LocalTrafficMonitor extends OncePerRequestFilter {
     private final StringRedisTemplate redis;
     private final ObjectMapper json;
     private final io.micrometer.core.instrument.MeterRegistry meters;
-    public record RequestRecord(String id, long time, String path, String method, String service, int status, long ms, Object circuit, Object attempts, String traceId) {}
+    public record RequestRecord(String id, long time, String path, String method, String service, int status, long ms, Object circuit, Object attempts, String traceId, Object release, Object cache) {}
 
     public LocalTrafficMonitor(StringRedisTemplate redis, ObjectMapper json, io.micrometer.core.instrument.MeterRegistry meters) {
         this.meters = meters;
@@ -71,7 +71,7 @@ public class LocalTrafficMonitor extends OncePerRequestFilter {
                         .addKeyValue("circuit", circuit).log("Gateway request");
                 var row = new RequestRecord(id, System.currentTimeMillis(), request.getRequestURI(), request.getMethod(),
                         upstream == null ? "gateway" : upstream.toString(), status,
-                        TimeUnit.NANOSECONDS.toMillis(elapsed), circuit, attempts, trace);
+                        TimeUnit.NANOSECONDS.toMillis(elapsed), circuit, attempts, trace, request.getAttribute("release.color"), request.getAttribute("release.cache"));
                 try {
                     redis.execute(APPEND, List.of("gateway:traffic:" + organizationId), json.writeValueAsString(row));
                 } catch (RuntimeException unavailable) {

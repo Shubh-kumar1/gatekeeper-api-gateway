@@ -1,5 +1,6 @@
 import {useState,type FormEvent} from 'react'
 import {ArrowUpRight,Check,Save,Send} from 'lucide-react'
+import {Releases} from './Releases'
 import {Keys} from './Keys'
 import {Empty,Skeleton} from './components'
 import {hostname,management,matches,type Entry,type Route} from './model'
@@ -28,6 +29,7 @@ export function Workspace({page,routes,setRoutes,token,logout,gatewayOrigin,noti
    record({id:requestId,time:Date.now(),method,path,body:method==='GET'?'':body,headers:Object.fromEntries(Object.entries(h as Record<string,string>).filter(([key])=>!["x-api-key","authorization","cookie","proxy-authorization"].includes(key.toLowerCase()))),response:text,responseHeaders:Object.fromEntries(res.headers),service:route?hostname(route.targetBaseUrl):'gateway',ms:Math.round(performance.now()-start),ttfb,status:res.status})
  }catch(e){fail((e as Error).message+' Check the request and try again.')}finally{wait(false)}}
  const feedback=error&&<p className="notice" role="alert">{error}</p>
+ if(page==='Releases')return <Releases routes={routes} token={token} setRoutes={setRoutes} notify={notify}/>
  if(page==='Settings')return <section className="formbox"><h2>Management connection</h2><p className="hint">Signed in as a tenant administrator.</p><button disabled={busy} onClick={async()=>{
    wait(true)
    try{await management('auth/logout',token,'POST');logout()}

@@ -27,13 +27,13 @@ public class UpstreamProxy {
     private final UpstreamPolicy policy;
     private record Key(Long tenant, String route, String origin) {}
     private final java.util.Map<Key, RouteGuard> guards = new java.util.concurrent.ConcurrentHashMap<>();
-    private static Key key(CompiledRoute compiled) {
+    private static Key key(CompiledRoute compiled, String origin) {
         var r = compiled.getGatewayRoute();
-        return new Key(r.getOrganizationId(), r.getRouteId(), r.getTargetBaseUrl());
+        return new Key(r.getOrganizationId(), r.getRouteId(), origin);
     }
 
     void retain(java.util.List<CompiledRoute> routes) {
-        guards.keySet().retainAll(routes.stream().map(UpstreamProxy::key).collect(java.util.stream.Collectors.toSet()));
+        guards.keySet().removeIf(k -> routes.stream().noneMatch(r -> key(r,k.origin()).equals(k)));
     }
 
     public UpstreamProxy(UpstreamPolicy policy) {
@@ -47,18 +47,18 @@ public class UpstreamProxy {
             .followRedirects(HttpClient.Redirect.NEVER).build();
 
     public ResponseEntity<byte[]> forward(CompiledRoute compiled, HttpServletRequest request,
-                                          byte[] body, String correlationId) {
+                                          byte[] body, String correlationId, String origin) {
         var route = compiled.getGatewayRoute();
         URI destination;
         try {
-            destination = target(compiled, request);
+            destination = target(compiled, request, origin);
         } catch (IllegalArgumentException invalid) {
             throw unavailable();
         }
         if (!policy.permits(route.getOrganizationId(), destination)) {
             throw new GatewayPolicyException(HttpStatus.FORBIDDEN, "Upstream is not approved for this tenant", "UPSTREAM_DENIED");
         }
-        return guards.computeIfAbsent(key(compiled), ignored -> new RouteGuard())
+        return guards.computeIfAbsent(key(compiled,origin), ignored -> new RouteGuard())
                 .execute(request, route.getResponseTimeoutMs(),
                         left -> send(compiled, request, body, correlationId, left, destination));
     }
@@ -109,9 +109,9 @@ public class UpstreamProxy {
         }
     }
 
-    private URI target(CompiledRoute compiled, HttpServletRequest request) {
+    private URI target(CompiledRoute compiled, HttpServletRequest request, String origin) {
         var route = compiled.getGatewayRoute();
-        URI base = URI.create(route.getTargetBaseUrl());
+        URI base = URI.create(origin);
         if (base.getScheme() == null || base.getHost() == null || base.getUserInfo() != null || base.getRawQuery() != null
                 || base.getRawFragment() != null || !Set.of("http", "https").contains(base.getScheme().toLowerCase(Locale.ROOT))) {
             throw new IllegalArgumentException("Invalid upstream base URL");

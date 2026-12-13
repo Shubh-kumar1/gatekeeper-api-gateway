@@ -16,7 +16,8 @@ jobs:
       GATEKEEPER_CONSOLE_ORIGINS: http://127.0.0.1:18082
       GATEKEEPER_PUBLIC_GATEWAY_ORIGIN: http://127.0.0.1:8080
       GATEKEEPER_KEY_ROUTES: "1:private-status"
-      GATEKEEPER_ALLOWED_UPSTREAMS: 1=http://upstream
+      GATEKEEPER_ALLOWED_UPSTREAMS: 1=http://upstream,1=http://candidate
+      GATEKEEPER_CANDIDATES: 1:release-catalog=http://candidate
     steps:
       - uses: actions/checkout@v4
       - name: Generate disposable credentials
