@@ -1,0 +1,28 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>GateKeeper · Event recovery</title>
+<style>
+*{box-sizing:border-box}body{margin:auto;max-width:990px;padding:4vw;background:#f6f5f0;color:#202924;font:14px system-ui}header,section,article{display:flex;justify-content:space-between;align-items:center;gap:12px}header{border-bottom:1px solid #b9c3be;padding-bottom:14px}h1{font-size:21px;letter-spacing:-.6px}h2{font-size:14px}button{background:#006651;color:white;font-weight:600;border:0;padding:12px 16px;border-radius:4px;cursor:pointer}button:disabled{background:#596860}code,time,b,li{font:13px Consolas,monospace}code{color:#006651}section{align-items:stretch;margin:18px 0}section div,main{background:white;border:1px solid #ccd3cd;padding:16px;flex:1}b{font-size:30px;display:block;margin-top:8px}article{justify-content:start;border-top:1px solid #e1e6e2;padding:11px 0}time{color:#495c53;min-width:100px}p{line-height:1.55;color:#425149}li{padding:4px;overflow-wrap:anywhere}main{margin-top:12px}#stage{font-weight:600;color:#006651}@media(max-width:550px){section{gap:4px}section div{padding:7px;font-size:12px}header{flex-wrap:wrap}}
+</style>
+<header><div><code>GATEKEEPER / LOCAL REPLICA</code><h1>Kafka event recovery</h1></div><button id="run" disabled>Run outage test</button></header>
+<p>GET <code>/edge-tools/catalog</code> · Six requests through port 18401. Only the test replica loses its Kafka connection.</p>
+<section><div>HTTP 200<b id="sent">—</b></div><div>Redis pending<b id="pending">—</b></div><div>MongoDB verified<b id="saved">—</b></div></section>
+<main><div id="stage" role="status">Connecting</div><p>Latest run · local time</p><div id="timeline"></div></main>
+<main><h2>Event IDs checked against MongoDB</h2><ol id="ids"></ol></main>
+<script>
+const el=id=>document.getElementById(id)
+function item(tag,text){const node=document.createElement(tag);node.textContent=text;return node}
+async function poll(){
+ try{
+  const r=await fetch('/state')
+  if(!r.ok)throw Error()
+  const data=await r.json()
+  for(const k of ['sent','pending','saved','stage'])el(k).textContent=data[k]??'—'
+  el('run').disabled=data.active
+  el('run').textContent=data.active?'Test running':'Run outage test'
+  el('timeline').replaceChildren(...data.events.map(e=>{const row=item('article','');row.append(item('time',e.at),item('span',e.stage));return row}))
+  el('ids').replaceChildren(...(data.ids||[]).map(id=>item('li',id)))
+ }catch{el('stage').textContent='Monitor disconnected · retrying';el('run').disabled=true}
+ setTimeout(poll,1000)
+}
+el('run').onclick=async()=>{el('run').disabled=true;await fetch('/run',{method:'POST',headers:{'X-Drill':'run'}})}
+poll()
+</script></html>

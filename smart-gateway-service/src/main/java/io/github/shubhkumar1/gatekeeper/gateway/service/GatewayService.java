@@ -7,9 +7,6 @@ import io.github.shubhkumar1.gatekeeper.gateway.model.RateLimitResult;
 import jakarta.servlet.http.HttpServletRequest;
 import java.io.IOException;
 import io.github.shubhkumar1.gatekeeper.gateway.event.LocalTrafficMonitor;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
-import org.springframework.core.task.TaskRejectedException;
 import java.time.LocalDateTime;
 import java.util.UUID;
 import java.util.concurrent.TimeUnit;
@@ -22,7 +19,6 @@ import tools.jackson.databind.ObjectMapper;
 
 @Service
 public class GatewayService {
-    private static final Logger LOG = LoggerFactory.getLogger(GatewayService.class);
     private static final int MAX_REQUEST_BYTES = 10 * 1024 * 1024;
     private final RouteRegistry routes;
     private final ObjectMapper json;
@@ -98,12 +94,8 @@ public class GatewayService {
             headers.set("X-GateKeeper-Release", color);
             headers.set("X-GateKeeper-Cache", (String)request.getAttribute("release.cache"));
         }
-        try {
-            events.publish(route, request.getMethod(), result.getStatusCode().value(), outcome,
+        events.publish(route, request.getMethod(), result.getStatusCode().value(), outcome,
                 TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - started));
-        } catch (TaskRejectedException busy) {
-            LOG.warn("Access-event queue is full. Dropped event for request {}", correlationId);
-        }
         return ResponseEntity.status(result.getStatusCode()).headers(headers).body(result.getBody());
     }
 

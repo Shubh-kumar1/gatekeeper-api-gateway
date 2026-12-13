@@ -22,6 +22,7 @@ async function check(mode,redis,kafka){
    {windowsHide:true,stdio:['ignore',fd,fd],env:{...process.env,
     GATEKEEPER_MANAGEMENT_URL:'http://127.0.0.1:18300',
     GATEKEEPER_ALLOWED_UPSTREAMS:'1=http://127.0.0.1:18303',
+    GATEKEEPER_OUTBOX_NAMESPACE:'performance',
     GATEKEEPER_KEY_ROUTES:'1:secure-clock',
     SPRING_DATA_REDIS_URL:'redis://127.0.0.1:'+redis,
     GATEKEEPER_KAFKA_SERVERS:'127.0.0.1:'+kafka}})
@@ -45,7 +46,7 @@ async function check(mode,redis,kafka){
    }
    if(mode==='broker-offline'){
      await wait(3000)
-     assert.match(fs.readFileSync(log,'utf8'),/Could not publish gateway access event/)
+     assert.match(fs.readFileSync(log,'utf8'),/Outbox delivery deferred/)
    }
    if(mode==='restored'){
      const child=spawn(process.execPath,[path.join(__dirname,'races.cjs')],{stdio:'inherit',windowsHide:true})

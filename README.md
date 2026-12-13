@@ -4,6 +4,8 @@ GateKeeper runs three Java 21 services. Management serves the compiled React das
 
 [Load test results, recovery checks and reproduction guide](performance/README.md)
 
+[Kafka recovery and live outage drill](recovery/README.md)
+
 ## Self-hosted release
 
 Use two HTTPS origins, one for the management console and one for public API traffic. Place your TLS reverse proxy in front of the application ports. Keep management on the operator network. Restrict gateway network egress to the services it should reach. Tenant-configured paths are public APIs unless the upstream enforces caller authentication.

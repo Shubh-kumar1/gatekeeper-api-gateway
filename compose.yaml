@@ -8,6 +8,8 @@ services:
 
   redis:
     image: redis:8-alpine
+    command: ["redis-server", "--appendonly", "yes", "--appendfsync", "everysec", "--maxmemory-policy", "noeviction"]
+    volumes: [redis-data:/data]
     ports:
       - "127.0.0.1:6379:6379"
 
@@ -30,4 +32,5 @@ services:
       KAFKA_NUM_PARTITIONS: 1
 
 volumes:
+  redis-data:
   analytics-data:

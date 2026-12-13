@@ -2,6 +2,11 @@ package io.github.shubhkumar1.gatekeeper.gateway.service;
 
 import io.github.shubhkumar1.gatekeeper.gateway.dto.GatewayRoute;
 import io.github.shubhkumar1.gatekeeper.gateway.exception.GatewayPolicyException;
+import org.springframework.kafka.core.KafkaTemplate;
+import org.springframework.test.util.ReflectionTestUtils;
+import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
+import io.github.shubhkumar1.gatekeeper.gateway.event.AccessEventPublisher;
+import static org.mockito.Mockito.*;
 import java.util.List;
 import java.util.UUID;
 import java.util.concurrent.*;
@@ -57,6 +62,38 @@ class RedisRaceTests {
             int count=0;
             for (var call : calls) if (call.get(15,TimeUnit.SECONDS)) count++;
             return count;
+        }
+    }
+
+
+    @Test @SuppressWarnings("unchecked")
+    void outboxSurvivesFailureAndReclaimsExpiredLease() {
+        KafkaTemplate<String,String> kafka = mock(KafkaTemplate.class);
+        String namespace = UUID.randomUUID().toString();
+        String key = "gk:outbox:v1:" + namespace + ":test";
+        var metrics = new SimpleMeterRegistry();
+        var first = new AccessEventPublisher(kafka,new ObjectMapper(),clients[0],metrics,"test",namespace);
+        var second = new AccessEventPublisher(kafka,new ObjectMapper(),clients[1],metrics,"test",namespace);
+        var queue = clients[0].opsForZSet();
+        try {
+            first.publish(null,"GET",200,"OK",3);
+            first.publish(null,"GET",503,"BUSY",7);
+            when(kafka.send(eq("test"),anyString(),anyString()))
+                .thenReturn(CompletableFuture.completedFuture(null))
+                .thenReturn(CompletableFuture.failedFuture(new IllegalStateException("offline")))
+                .thenReturn(CompletableFuture.completedFuture(null));
+            assertThrows(RuntimeException.class,()->ReflectionTestUtils.invokeMethod(first,"drain"));
+            assertEquals(1L,queue.zCard(key));
+            ReflectionTestUtils.invokeMethod(second,"drain");
+            verify(kafka,times(2)).send(eq("test"),anyString(),anyString());
+            String retained = queue.range(key,0,0).iterator().next();
+            queue.add(key,retained,0);
+            ReflectionTestUtils.invokeMethod(second,"drain");
+            verify(kafka,times(2)).send(eq("test"),anyString(),eq(retained));
+            assertEquals(0L,queue.zCard(key));
+            assertEquals(2.0,metrics.counter("gatekeeper.outbox.delivered").count());
+        } finally {
+            clients[0].delete(key);
         }
     }
 
