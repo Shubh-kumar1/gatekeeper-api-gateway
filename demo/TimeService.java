@@ -11,7 +11,7 @@ import java.time.format.DateTimeFormatter;
 
 public class TimeService {
     public static void main(String[] args) throws IOException {
-        var server = HttpServer.create(new InetSocketAddress("127.0.0.1", 18083), 0);
+        var server = HttpServer.create(new InetSocketAddress("127.0.0.1", args.length == 0 ? 18083 : Integer.parseInt(args[0])), 0);
         server.createContext("/v1/time", TimeService::time);
         server.start();
     }

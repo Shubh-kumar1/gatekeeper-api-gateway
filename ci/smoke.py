@@ -45,6 +45,7 @@ def ready(url):
 
 ready(CONTROL + "/console/index.html")
 ready(GATEWAY + "/health")
+assert request("GET", CONTROL + "/api/tenant/history")[0] == 401
 assert request("GET", CONTROL + "/api/tenant/traffic")[0] == 401
 operator = login("platform-admin", os.environ["GATEKEEPER_PLATFORM_PASSWORD"])
 tenant_password = os.environ["CI_TENANT_PASSWORD"]
@@ -79,3 +80,11 @@ for _ in range(10):
 else:
     raise RuntimeError("Tenant history is missing the rate-limit response")
 print("Verified sign-in, forwarding, Redis rate limiting and scoped traffic history")
+
+for _ in range(45):
+    stored = api("GET", "/api/tenant/history", 200, token=tenant)
+    if any(row["_id"] == 429 and row["count"] >= 1 for row in stored):
+        break
+    time.sleep(1)
+else:
+    raise RuntimeError("No stored rate-limit event in tenant history")

@@ -30,9 +30,11 @@ public class LocalTrafficMonitor extends OncePerRequestFilter {
 
     private final StringRedisTemplate redis;
     private final ObjectMapper json;
-    public record RequestRecord(String id, long time, String path, String method, String service, int status, long ms, Object circuit, Object attempts) {}
+    private final io.micrometer.core.instrument.MeterRegistry meters;
+    public record RequestRecord(String id, long time, String path, String method, String service, int status, long ms, Object circuit, Object attempts, String traceId) {}
 
-    public LocalTrafficMonitor(StringRedisTemplate redis, ObjectMapper json) {
+    public LocalTrafficMonitor(StringRedisTemplate redis, ObjectMapper json, io.micrometer.core.instrument.MeterRegistry meters) {
+        this.meters = meters;
         this.redis = redis;
         this.json = json;
     }
@@ -55,9 +57,21 @@ public class LocalTrafficMonitor extends OncePerRequestFilter {
             Object tenant = request.getAttribute(TENANT);
             if (tenant instanceof Long organizationId) {
                 Object upstream = request.getAttribute(UPSTREAM);
+                var context = io.opentelemetry.api.trace.Span.current().getSpanContext();
+                String trace = context.isValid() ? context.getTraceId() : null;
+                long elapsed = System.nanoTime() - start;
+                meters.timer("gatekeeper.request", "status", Integer.toString(status))
+                        .record(elapsed, TimeUnit.NANOSECONDS);
+                Object attempts = request.getAttribute(ATTEMPTS);
+                if (attempts instanceof Integer n && n > 1) meters.counter("gatekeeper.retries").increment(n - 1);
+                Object circuit = request.getAttribute(CIRCUIT);
+                if ("OPEN / blocked".equals(circuit)) meters.counter("gatekeeper.blocked").increment();
+                LOG.atInfo().addKeyValue("request_id", id).addKeyValue("status", status)
+                        .addKeyValue("elapsed_ms", elapsed / 1000000).addKeyValue("attempts", attempts)
+                        .addKeyValue("circuit", circuit).log("Gateway request");
                 var row = new RequestRecord(id, System.currentTimeMillis(), request.getRequestURI(), request.getMethod(),
                         upstream == null ? "gateway" : upstream.toString(), status,
-                        TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - start), request.getAttribute(CIRCUIT), request.getAttribute(ATTEMPTS));
+                        TimeUnit.NANOSECONDS.toMillis(elapsed), circuit, attempts, trace);
                 try {
                     redis.execute(APPEND, List.of("gateway:traffic:" + organizationId), json.writeValueAsString(row));
                 } catch (RuntimeException unavailable) {

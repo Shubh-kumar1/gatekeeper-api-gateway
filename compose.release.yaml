@@ -11,6 +11,7 @@ services:
     ports: ["127.0.0.1:18082:8081"]
     environment:
       GATEKEEPER_BIND_ADDRESS: 0.0.0.0
+      GATEWAY_HISTORY_URI: ${GATEKEEPER_MONGODB_URI:?required}
       GATEKEEPER_DB_URL: ${GATEKEEPER_DB_URL:?required}
       GATEKEEPER_DB_USER: ${GATEKEEPER_DB_USER:?required}
       GATEKEEPER_DB_PASSWORD: ${GATEKEEPER_DB_PASSWORD:?required}

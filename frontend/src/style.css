@@ -11,3 +11,5 @@
 .breaker>div>div button{font:11px monospace;border:1px solid #bcc8c1;padding:6px;background:#fafaf7}
 .breaker>div>div button:last-child{background:#006758;color:white}
 .breaker button:hover{text-decoration:underline}
+
+.history{display:flex;gap:16px;flex-wrap:wrap;font-size:13px;padding:10px 0 15px}.traceLink{color:#006758;font-weight:600;margin-left:8px}

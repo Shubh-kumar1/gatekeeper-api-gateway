@@ -13,6 +13,10 @@ import java.util.concurrent.atomic.AtomicReference;
 @Service
 public class RouteRegistry {
 
+    private volatile long refreshed;
+    public boolean fresh() {
+        return refreshed != 0 && System.nanoTime() - refreshed < java.time.Duration.ofSeconds(100).toNanos();
+    }
     private final UpstreamProxy proxy;
 
     public RouteRegistry(UpstreamProxy proxy) { this.proxy = proxy; }
@@ -44,6 +48,7 @@ public class RouteRegistry {
 
         routes.set(Collections.unmodifiableList(compiledRoutes));
         proxy.retain(compiledRoutes);
+        refreshed = System.nanoTime();
     }
 
     public Optional<CompiledRoute> find(String requestPath) {

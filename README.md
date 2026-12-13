@@ -70,3 +70,5 @@ Provision a restricted analytics dead-letter topic named after the access topic 
 three exponential delays starting at 250 ms. Failed dead-letter sends propagate for redelivery.
 Monitor backlog, fix the cause and replay validated records with original event IDs.
 This does not protect events lost before Kafka accepts them.
+
+See [local monitoring and tracing](observability/README.md) for Prometheus, Grafana, Zipkin and MongoDB history.

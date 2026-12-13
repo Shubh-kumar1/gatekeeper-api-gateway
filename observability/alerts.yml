@@ -1,0 +1,17 @@
+groups:
+  - name: gateway
+    rules:
+      - alert: GatewayScrapeDown
+        expr: up{job="gatekeeper"} == 0
+        for: 30s
+        labels: {severity: critical}
+        annotations: {summary: "Gateway metrics unreachable. Check process and management listener."}
+      - alert: GatewayErrors
+        expr: sum(increase(gatekeeper_request_seconds_count{status=~"5.."}[2m])) >= 3
+        labels: {severity: warning}
+        annotations: {summary: "Repeated gateway errors. Inspect upstream and circuit states."}
+      - alert: GatewaySlow
+        expr: histogram_quantile(0.95, sum by (le) (rate(gatekeeper_request_seconds_bucket[5m]))) > 0.5
+        for: 2m
+        labels: {severity: warning}
+        annotations: {summary: "p95 over 500 ms. Inspect slow traces."}

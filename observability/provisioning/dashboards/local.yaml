@@ -1,0 +1,6 @@
+apiVersion: 1
+providers:
+  - name: GateKeeper
+    type: file
+    options:
+      path: ${GK_DASHBOARDS}
