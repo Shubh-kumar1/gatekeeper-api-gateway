@@ -72,3 +72,30 @@ Monitor backlog, fix the cause and replay validated records with original event 
 This does not protect events lost before Kafka accepts them.
 
 See [local monitoring and tracing](observability/README.md) for Prometheus, Grafana, Zipkin and MongoDB history.
+
+## Access controls
+
+Set GATEKEEPER_KEY_ROUTES to a comma-separated list such as 1:secure-clock on every
+gateway replica. Each entry uses the numeric tenant ID and exact routeId. Routes absent
+from this deployment policy remain public. Coordinate route renames with the policy.
+Use tenant Settings to issue a 30-day key and save the displayed value once.
+Send it in X-API-Key over HTTPS. Issue a replacement before revoking an old key.
+Management stores SHA-256 digests, audits issuance and revocation, and checks the route
+primary key and active organization. Verification requires a reachable management API.
+Keep management, gateway and monitoring endpoints on private networks.
+
+Login requires Redis. Each 60-second window permits 10 attempts per username and
+60 per peer, including successful logins. JWTs expire in 15 minutes. POST /api/auth/logout
+revokes the signed token ID in PostgreSQL. Tokens from before migration V4 require login.
+Use a separate signing secret per environment. Rotate by replacing GATEKEEPER_JWT_SECRET
+and restarting management replicas together. Existing sessions then require login.
+Store deployment secrets outside Git. Replace any credentials disclosed during development.
+
+The tls Spring profile for management and gateway requires GATEKEEPER_TLS_STORE
+(file URI of a private PKCS12 keystore) and GATEKEEPER_TLS_PASSWORD. Use a trusted
+certificate covering the configured service name. Update management URL, public origin
+and console origins to HTTPS. Keep Actuator on a separate loopback listener.
+The base Compose file expects TLS termination at a deployment proxy. Leave
+GATEKEEPER_TRUSTED_PROXIES empty for direct connections. Otherwise list exact proxy
+peer addresses and configure the proxy to overwrite X-Forwarded-For with one client IP.
+The gateway ignores forwarding headers from other peers. Login quotas use the immediate peer.

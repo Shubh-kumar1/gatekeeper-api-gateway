@@ -30,15 +30,17 @@ public class GatewayService {
     private final UpstreamProxy proxy;
     private final IdempotencyService idempotency;
     private final AccessEventPublisher events;
+    private final ClientPolicy clients;
 
     public GatewayService(RouteRegistry routes, ObjectMapper json, RateLimitService rateLimit, UpstreamProxy proxy,
-                          IdempotencyService idempotency, AccessEventPublisher events) {
+                          IdempotencyService idempotency, AccessEventPublisher events, ClientPolicy clients) {
         this.routes = routes;
         this.json = json;
         this.rateLimit = rateLimit;
         this.proxy = proxy;
         this.idempotency = idempotency;
         this.events = events;
+        this.clients = clients;
     }
 
     public ResponseEntity<byte[]> handle(HttpServletRequest request) {
@@ -60,7 +62,7 @@ public class GatewayService {
                 throw new GatewayPolicyException(HttpStatus.METHOD_NOT_ALLOWED,
                         "HTTP method is not allowed for this route", "METHOD_NOT_ALLOWED");
             }
-            RateLimitResult limit = rateLimit.check(route, request.getRemoteAddr());
+            RateLimitResult limit = rateLimit.check(route, clients.address(request));
             if (limit.getLimit() > 0) {
                 policy.set("X-RateLimit-Limit", Long.toString(limit.getLimit()));
                 policy.set("X-RateLimit-Remaining", Long.toString(limit.getRemaining()));
@@ -70,6 +72,7 @@ public class GatewayService {
                 throw new GatewayPolicyException(HttpStatus.TOO_MANY_REQUESTS, "Rate limit exceeded", "RATE_LIMITED");
             }
 
+            clients.authorize(route, request);
             byte[] body = readBody(request);
             result = idempotency.execute(route, request, body, () -> proxy.forward(compiled, request, body, correlationId));
             outcome = result.getHeaders().containsHeader("Idempotency-Replayed") ? "REPLAYED" : "FORWARDED";

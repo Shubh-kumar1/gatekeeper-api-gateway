@@ -42,7 +42,7 @@ public class UpstreamProxy {
 
     private static final Set<String> NON_FORWARDABLE = Set.of("connection", "keep-alive", "proxy-authenticate",
             "proxy-authorization", "proxy-connection", "te", "trailer", "transfer-encoding", "upgrade", "host",
-            "content-length", "expect", "http2-settings", "x-gatekeeper-request-id", "x-gatekeeper-console-key");
+            "content-length", "expect", "http2-settings", "x-gatekeeper-request-id", "x-gatekeeper-console-key", "x-api-key", "forwarded", "x-real-ip", "x-forwarded-for", "x-forwarded-host", "x-forwarded-proto");
     private final HttpClient client = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(3))
             .followRedirects(HttpClient.Redirect.NEVER).build();
 

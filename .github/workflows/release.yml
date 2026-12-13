@@ -15,6 +15,7 @@ jobs:
       GATEKEEPER_MONGODB_URI: mongodb://mongodb:27017/gatekeeper_analytics
       GATEKEEPER_CONSOLE_ORIGINS: http://127.0.0.1:18082
       GATEKEEPER_PUBLIC_GATEWAY_ORIGIN: http://127.0.0.1:8080
+      GATEKEEPER_KEY_ROUTES: "1:private-status"
       GATEKEEPER_ALLOWED_UPSTREAMS: 1=http://upstream
     steps:
       - uses: actions/checkout@v4
@@ -40,6 +41,16 @@ jobs:
           marker="invalid-event-$GITHUB_RUN_ID"
           echo "$marker" | docker compose exec -T kafka /opt/kafka/bin/kafka-console-producer.sh --bootstrap-server kafka:9092 --topic gateway-access-events
           docker compose exec -T kafka /opt/kafka/bin/kafka-console-consumer.sh --bootstrap-server kafka:9092 --topic gateway-access-events.DLT --from-beginning --timeout-ms 60000 --max-messages 1 | grep -Fx "$marker"
+      - name: Check frontend production dependencies
+        run: npm --prefix frontend audit --omit=dev --audit-level=high
+      - name: Scan packaged services and dependencies
+        run: |
+          mkdir -p "$RUNNER_TEMP/images"
+          for service in management gateway analytics; do
+            image=$(docker compose images -q "$service" | head -1)
+            docker image save "$image" -o "$RUNNER_TEMP/images/service.tar"
+            docker run --rm -v "$RUNNER_TEMP/images:/scan:ro" -v gk-trivy:/root/.cache/ aquasec/trivy:0.77.0 image --input /scan/service.tar --scanners vuln --severity HIGH,CRITICAL --ignore-unfixed --exit-code 1
+          done
       - if: failure()
         run: docker compose ps -a
       - if: always()

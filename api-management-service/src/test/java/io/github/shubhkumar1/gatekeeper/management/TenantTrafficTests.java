@@ -39,6 +39,14 @@ class TenantTrafficTests {
         verifyNoInteractions(redis);
     }
 
+    @Test void loginBudgetStopsRequestsBeforeAuthentication() throws Exception {
+        when(redis.execute(org.mockito.ArgumentMatchers.<org.springframework.data.redis.core.script.RedisScript<Long>>any(),
+                anyList(), eq("60"))).thenReturn(1L, 11L);
+        mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post("/api/auth/login")
+                .contentType("application/json").content("{\"username\":\"budget-test\",\"password\":\"unused\"}"))
+                .andExpect(status().isTooManyRequests()).andExpect(header().string("Retry-After", "60"));
+    }
+
     @Test @SuppressWarnings("unchecked")
     void tenantClaimDeterminesHistoryEvenIfAnotherOrganizationIsRequested() throws Exception {
         db.update("insert into organizations(id,name,slug,status,created_at,updated_at) values(7,'Seven','seven','ACTIVE',CURRENT_TIMESTAMP,CURRENT_TIMESTAMP)");

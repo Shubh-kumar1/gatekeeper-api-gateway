@@ -57,10 +57,21 @@ public class SecurityConfig {
     }
 
     @Bean
-    public JwtDecoder jwtDecoder(@Value("${security.jwt.secret}") String secret) {
+    public JwtDecoder jwtDecoder(org.springframework.jdbc.core.JdbcTemplate db, @Value("${security.jwt.secret}") String secret) {
         SecretKey secretKey = new SecretKeySpec(secret.getBytes(StandardCharsets.UTF_8), "HmacSHA256");
         var decoder = NimbusJwtDecoder.withSecretKey(secretKey).macAlgorithm(MacAlgorithm.HS256).build();
-        decoder.setJwtValidator(org.springframework.security.oauth2.jwt.JwtValidators.createDefaultWithIssuer("gatekeeper-api-management"));
+        var defaults = org.springframework.security.oauth2.jwt.JwtValidators.createDefaultWithIssuer("gatekeeper-api-management");
+        decoder.setJwtValidator(jwt -> {
+            var validation = defaults.validate(jwt);
+            if (validation.hasErrors()) return validation;
+            if (jwt.getId() != null && jwt.getExpiresAt() != null && jwt.getExpiresAt().isAfter(java.time.Instant.now())
+                    && Boolean.FALSE.equals(db.queryForObject(
+                    "select exists(select 1 from revoked_sessions where token_id=?)", Boolean.class, jwt.getId()))) {
+                return validation;
+            }
+            return org.springframework.security.oauth2.core.OAuth2TokenValidatorResult.failure(
+                    new org.springframework.security.oauth2.core.OAuth2Error("invalid_token"));
+        });
         return decoder;
     }
 

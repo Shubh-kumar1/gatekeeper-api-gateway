@@ -13,3 +13,5 @@
 .breaker button:hover{text-decoration:underline}
 
 .history{display:flex;gap:16px;flex-wrap:wrap;font-size:13px;padding:10px 0 15px}.traceLink{color:#006758;font-weight:600;margin-left:8px}
+
+.keyList{border-top:1px solid #ccd2ca;margin-top:20px;padding-top:12px}.keyList .row{flex-wrap:wrap;margin:10px 0}.keyList code{font-size:12px}

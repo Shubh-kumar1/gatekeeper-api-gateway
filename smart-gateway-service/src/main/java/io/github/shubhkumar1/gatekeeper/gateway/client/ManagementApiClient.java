@@ -19,7 +19,7 @@ public class ManagementApiClient {
     private final RestClient restClient;
     private final String username;
     private final String password;
-    private String token;
+    private volatile String token;
     private Instant expiresAt;
 
     public ManagementApiClient(@Value("${management.api.base-url}") String baseUrl,
@@ -68,6 +68,14 @@ public class ManagementApiClient {
 
         token = response.getToken();
         expiresAt = Instant.now().plusSeconds(response.getExpiresInSeconds());
+    }
+
+    public boolean accepts(GatewayRoute route, String digest) {
+        ensureToken();
+        return Boolean.TRUE.equals(restClient.post().uri("/api/gateway/verify-key")
+                .header("Authorization", "Bearer " + token)
+                .body(java.util.Map.of("tenant", route.getOrganizationId(), "route", route.getId(), "digest", digest))
+                .retrieve().body(Boolean.class));
     }
 
     private List<GatewayRoute> requestRoutes() {

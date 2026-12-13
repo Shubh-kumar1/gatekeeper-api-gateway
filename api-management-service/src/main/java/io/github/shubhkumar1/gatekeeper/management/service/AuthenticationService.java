@@ -49,7 +49,10 @@ public class AuthenticationService {
     public LoginResponse login(LoginRequest request) {
 
         ManagementUser user = managementUserRepository.findByUsername(request.getUsername())
-                .orElseThrow(() -> invalidCredentials());
+                .orElseThrow(() -> {
+                    passwordEncoder.matches(request.getPassword(), gatewayHash);
+                    return invalidCredentials();
+                });
 
         String hash = user.getPasswordHash();
         if (user.getOrganization() == null) {
@@ -78,6 +81,7 @@ public class AuthenticationService {
         Long organizationId = user.getOrganization() == null ? null : user.getOrganization().getId();
 
         JwtClaimsSet.Builder claims = JwtClaimsSet.builder()
+                .id(java.util.UUID.randomUUID().toString())
                 .issuer("gatekeeper-api-management")
                 .issuedAt(issuedAt)
                 .expiresAt(issuedAt.plusSeconds(expirationSeconds))

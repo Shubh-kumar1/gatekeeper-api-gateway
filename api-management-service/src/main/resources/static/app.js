@@ -143,6 +143,9 @@
     }
 
     function logout(showMessage) {
+        if (state.token) fetch("/api/auth/logout", {
+            method: "POST", headers: {Authorization: "Bearer " + state.token}, keepalive: true
+        }).catch(() => console.warn("Server logout unavailable"));
         sessionStorage.removeItem(SESSION_KEY);
         state.token = null;
         state.username = null;
