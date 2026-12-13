@@ -3,7 +3,10 @@
 Run the Java services on the same host as the monitoring tools. Use loopback only.
 The Docker release uses its own namespace. The host Prometheus config here targets native Java.
 
-1. Start Zipkin 3.5.1 on 127.0.0.1 port 9411. Set OTEL_TRACES_EXPORTER=zipkin,
+1. For the local 300 MiB Zipkin heap set MEM_MAX_SPANS=6000 before startup.
+   This bounds in-memory history during the performance drill. The default capacity
+   exhausted this heap under load. Use persistent trace storage for longer retention.
+   Start Zipkin 3.5.1 on 127.0.0.1 port 9411. Set OTEL_TRACES_EXPORTER=zipkin,
    OTEL_EXPORTER_ZIPKIN_ENDPOINT=http://127.0.0.1:9411/api/v2/spans,
    OTEL_METRICS_EXPORTER=none and OTEL_LOGS_EXPORTER=none. Set OTEL_SERVICE_NAME
    separately per process. Add -javaagent:/path/to/opentelemetry-javaagent-2.20.1.jar

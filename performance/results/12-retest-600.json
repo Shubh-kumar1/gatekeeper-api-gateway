@@ -1,0 +1,1 @@
+{"mode":"forward","seconds":30.0013457,"target":600,"total":18001,"ok":18001,"errors":0,"dropped":0,"busy":0,"limited":0,"hits":0,"successfulRps":600.0064190453963,"latency":{"avg":1.1274911782678725,"med":1,"p(95)":2.0048,"p(99)":4,"max":14.2655},"httpDuration":{"p(99)":3.5709,"max":14.2655,"avg":0.9186327759568889,"med":0.6584,"p(95)":1.9636},"done":"2026-12-13T19:59:29.370Z"}

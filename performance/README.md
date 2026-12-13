@@ -1,0 +1,55 @@
+# Gateway capacity and recovery
+
+Measured on 14 December 2026 (IST), release f77b255. See [individual k6 summaries](results/). Each number describes one local run. Size a deployment with representative upstream latency, authenticated traffic, payloads, TLS, network hops and separate load generators.
+
+## What was measured
+
+Windows, i5-12450HX, 12 logical processors and about 12 GB RAM. A single Java gateway, k6 2.4.0, Node catalog, local Redis-compatible Memurai, Kafka, MongoDB, PostgreSQL and observability services shared the laptop. HTTP over loopback, warm connections, tiny catalog JSON. The primary test forwards GET /edge-tools/bench to port 18303 /products without route authentication, response cache or quota. The Redis policy lookup and asynchronous event publication remain enabled. A successful HTTP check does not guarantee downstream event delivery.
+
+k6 schedules constant arrivals with up to 60–100 virtual users. Success requires HTTP 200, the blue release marker, a gateway request ID and no cache HIT. The direct comparison skips the gateway. Latency measures the client round trip including failed calls. The first five summaries use a millisecond wall clock. Later summaries also retain the fractional HTTP duration as a lower bound. A dropped iteration never started. A failed attempt started but failed validation.
+
+The forwarding budget is p95 below 50 ms, fewer than 0.1% failed attempts and zero dropped starts. Green rows on the [local monitor](http://127.0.0.1:18400/) meet all three. The chart samples all gateway routes. Completed rows use only the selected k6 traffic.
+
+## Findings
+
+| Target req/s | Duration | Valid | Failed | Missed starts | p95 ms |
+|---:|---:|---:|---:|---:|---:|
+| 200 | 30 min repeat | 359,997 | 3 | 0 | 3.05 |
+| 1,000 | 30 s | 30,001 | 0 | 0 | 2.12 |
+| 1,250 | 25 s | 31,238 | 13 | 0 | 3 |
+| 1,500 | 25 s | 37,478 | 23 | 0 | 3 |
+| 2,000 | 25 s | 47,521 | 710 | 1,770 | 27 |
+
+The highest short target within budget was 1,500/s. At 2,000/s both the generator and gateway showed overload. Only 200/s was tested for 30 minutes. The uninterrupted repeat had three HTTP 503s, p99 of 4.00 ms and a maximum of 107 ms.
+
+Windows recorded a lid or button sleep event during run 19. It missed 45,770 starts and failed 2,973 requests. A restart attempt during route refresh returned 404 and was stopped before recording a summary. Run 20 began after verifying the active route.
+
+The initial 400/s run failed with 168 HTTP 503 responses, 337 missed starts and p95 of 87 ms. The route bulkhead rejected excess work. Zipkin exhausted its 300 MiB heap during the initial ramp and traces were lost. Runs 06–08 overlapped instability and recovery. After restarting Zipkin with MEM_MAX_SPANS=6000 and four active processors, warm runs improved. Multiple conditions changed, so this does not establish a single cause.
+
+A separate cache run served 8,998 hits in 9,000 requests. A one-shot 500-worker burst returned 343 valid responses, 155 HTTP 503s and two connection errors. Burst throughput cannot be treated as sustained capacity.
+
+## Reproduce on a dedicated local stack
+
+Use Node 24, Java 21, PowerShell 7 and k6. Start the native services, including the blue catalog on 18303, tenant 1 with prefix edge-tools, management on 18300, the gateway on 18301 and its Prometheus endpoint on 19390. Allow the catalog upstream. Supply BENCH_TENANT_TOKEN in the process environment. Reserve the four bench routes for testing. They generate real traffic and analytics records.
+
+```powershell
+node performance/fixtures.cjs
+$results = Join-Path $env:TEMP ("gk-" + [guid]::NewGuid())
+New-Item -ItemType Directory $results
+Start-Process node -ArgumentList @('performance/live.cjs', ('"' + $results + '"')) -WindowStyle Hidden
+# Wait for a route refresh before starting the ramp
+pwsh -File performance/run.ps1 -Results $results
+pwsh -File performance/run.ps1 -Results $results -Burst
+pwsh -File performance/run.ps1 -Results $results -Soak
+```
+
+The runner uses uniform 30-second steps and stops ramping on overload. The recorded exploratory runs used 25–40 seconds and included repeats after recovery. Use -K6 to specify a binary path. To browse archived results separately, stop the existing monitor and run `node performance/live.cjs performance/results`.
+
+## Recovery checks
+
+- Run `mvn -f smart-gateway-service/pom.xml test` with GK_REDIS_IT set to local for a dedicated local Redis or container for Docker. The CI job uses Testcontainers. Local verification used Memurai.
+- Set JAVA_HOME, REPLICA_JAR (gateway executable jar), TEST_DIR (private log directory) and GATEKEEPER_GATEWAY_PASSWORD. Run `node performance/replica.cjs` while the benchmark routes are active. Reserve ports 18401 and 19401–19403. Allow a minute between rate tests.
+- With Redis unreachable the isolated replica returned 503. With Kafka unreachable forwarding continued with 200 but the async event failed. Restarting with reachable dependencies restored forwarding. This checks dependency isolation and restart, not durable delivery.
+- Across two gateway processes, 50 concurrent requests produced 10 accepted and 40 limited. Of 40 simultaneous writes sharing a key, one forwarded and 39 received pending conflicts. A later retry replayed the response. Changing the payload produced 409.
+- With local management writes paused and PGPASSWORD set for the gatekeeper role, run `pwsh -File performance/restore.ps1`. PostgreSQL 18 restored the dump into a disposable loopback cluster on 19405. All 11 table counts matched. This checks restore and counts only.
+- Finish with `node performance/fixtures.cjs disable` using a fresh tenant token. Keep tokens, logs and database backups outside the repository.
