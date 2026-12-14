@@ -1,0 +1,588 @@
+openapi: 3.0.3
+info:
+  title: GateKeeper management API
+  version: 1.0.0
+security:
+- bearer: []
+paths:
+  /api/auth/login:
+    post:
+      tags:
+      - auth
+      responses:
+        '200':
+          description: Success
+        default:
+          description: Request rejected or service unavailable
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Login'
+  /api/auth/logout:
+    post:
+      tags:
+      - auth
+      responses:
+        '204':
+          description: Success
+        default:
+          description: Request rejected or service unavailable
+  /api/gateway/verify-key:
+    post:
+      tags:
+      - gateway
+      responses:
+        '200':
+          description: Success
+        default:
+          description: Request rejected or service unavailable
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Check'
+  /api/gateway/routes:
+    get:
+      tags:
+      - gateway
+      responses:
+        '200':
+          description: Success
+        default:
+          description: Request rejected or service unavailable
+  /api/platform/organizations:
+    get:
+      tags:
+      - platform
+      responses:
+        '200':
+          description: Success
+        default:
+          description: Request rejected or service unavailable
+    post:
+      tags:
+      - platform
+      responses:
+        '201':
+          description: Success
+        default:
+          description: Request rejected or service unavailable
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Organization'
+  /api/platform/organizations/{id}:
+    get:
+      tags:
+      - platform
+      responses:
+        '200':
+          description: Success
+        default:
+          description: Request rejected or service unavailable
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: integer
+    put:
+      tags:
+      - platform
+      responses:
+        '200':
+          description: Success
+        default:
+          description: Request rejected or service unavailable
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Organization'
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: integer
+    delete:
+      tags:
+      - platform
+      responses:
+        '204':
+          description: Success
+        default:
+          description: Request rejected or service unavailable
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: integer
+  /api/platform/organizations/{id}/status:
+    patch:
+      tags:
+      - platform
+      responses:
+        '200':
+          description: Success
+        default:
+          description: Request rejected or service unavailable
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Status'
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: integer
+  /api/platform/organizations/{organizationId}/tenant-admin:
+    get:
+      tags:
+      - platform
+      responses:
+        '200':
+          description: Success
+        default:
+          description: Request rejected or service unavailable
+      parameters:
+      - name: organizationId
+        in: path
+        required: true
+        schema:
+          type: integer
+    post:
+      tags:
+      - platform
+      responses:
+        '201':
+          description: Success
+        default:
+          description: Request rejected or service unavailable
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Admin'
+      parameters:
+      - name: organizationId
+        in: path
+        required: true
+        schema:
+          type: integer
+    put:
+      tags:
+      - platform
+      responses:
+        '200':
+          description: Success
+        default:
+          description: Request rejected or service unavailable
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Admin'
+      parameters:
+      - name: organizationId
+        in: path
+        required: true
+        schema:
+          type: integer
+    delete:
+      tags:
+      - platform
+      responses:
+        '204':
+          description: Success
+        default:
+          description: Request rejected or service unavailable
+      parameters:
+      - name: organizationId
+        in: path
+        required: true
+        schema:
+          type: integer
+  /api/tenant/organization:
+    get:
+      tags:
+      - tenant
+      responses:
+        '200':
+          description: Success
+        default:
+          description: Request rejected or service unavailable
+    put:
+      tags:
+      - tenant
+      responses:
+        '200':
+          description: Success
+        default:
+          description: Request rejected or service unavailable
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Tenant'
+  /api/tenant/routes:
+    get:
+      tags:
+      - tenant
+      responses:
+        '200':
+          description: Success
+        default:
+          description: Request rejected or service unavailable
+    post:
+      tags:
+      - tenant
+      responses:
+        '201':
+          description: Success
+        default:
+          description: Request rejected or service unavailable
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Route'
+  /api/tenant/routes/{id}:
+    get:
+      tags:
+      - tenant
+      responses:
+        '200':
+          description: Success
+        default:
+          description: Request rejected or service unavailable
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: integer
+    put:
+      tags:
+      - tenant
+      responses:
+        '200':
+          description: Success
+        default:
+          description: Request rejected or service unavailable
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Route'
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: integer
+    delete:
+      tags:
+      - tenant
+      responses:
+        '204':
+          description: Success
+        default:
+          description: Request rejected or service unavailable
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: integer
+  /api/tenant/routes/{id}/status:
+    patch:
+      tags:
+      - tenant
+      responses:
+        '200':
+          description: Success
+        default:
+          description: Request rejected or service unavailable
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Active'
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: integer
+  /api/tenant/route-versions/{routeId}:
+    get:
+      tags:
+      - tenant
+      responses:
+        '200':
+          description: Success
+        default:
+          description: Request rejected or service unavailable
+      parameters:
+      - name: routeId
+        in: path
+        required: true
+        schema:
+          type: string
+  /api/tenant/audit-records:
+    get:
+      tags:
+      - tenant
+      responses:
+        '200':
+          description: Success
+        default:
+          description: Request rejected or service unavailable
+  /api/tenant/keys:
+    get:
+      tags:
+      - tenant
+      responses:
+        '200':
+          description: Success
+        default:
+          description: Request rejected or service unavailable
+    post:
+      tags:
+      - tenant
+      responses:
+        '201':
+          description: Success
+        default:
+          description: Request rejected or service unavailable
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Issue'
+  /api/tenant/keys/{id}:
+    delete:
+      tags:
+      - tenant
+      responses:
+        '204':
+          description: Success
+        default:
+          description: Request rejected or service unavailable
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+  /api/tenant/console:
+    get:
+      tags:
+      - tenant
+      responses:
+        '200':
+          description: Success
+        default:
+          description: Request rejected or service unavailable
+  /api/tenant/traffic:
+    get:
+      tags:
+      - tenant
+      responses:
+        '200':
+          description: Success
+        default:
+          description: Request rejected or service unavailable
+  /api/tenant/history:
+    get:
+      tags:
+      - tenant
+      responses:
+        '200':
+          description: Success
+        default:
+          description: Request rejected or service unavailable
+  /api/tenant/releases/{id}:
+    get:
+      tags:
+      - tenant
+      responses:
+        '200':
+          description: Success
+        default:
+          description: Request rejected or service unavailable
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: integer
+    put:
+      tags:
+      - tenant
+      responses:
+        '200':
+          description: Success
+        default:
+          description: Request rejected or service unavailable
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Change'
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: integer
+  /api/tenant/releases/quota:
+    put:
+      tags:
+      - tenant
+      responses:
+        '200':
+          description: Success
+        default:
+          description: Request rejected or service unavailable
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Budget'
+components:
+  securitySchemes:
+    bearer:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+  schemas:
+    Login:
+      type: object
+      properties:
+        username:
+          type: string
+        password:
+          type: string
+    Issue:
+      type: object
+      properties:
+        route:
+          type: integer
+    Check:
+      type: object
+      properties:
+        tenant:
+          type: integer
+        route:
+          type: integer
+        digest:
+          type: string
+    Change:
+      type: object
+      properties:
+        revision:
+          type: string
+        weight:
+          type: integer
+        ttl:
+          type: integer
+        version:
+          type: integer
+    Budget:
+      type: object
+      properties:
+        limit:
+          type: integer
+    Organization:
+      type: object
+      properties:
+        name:
+          type: string
+        slug:
+          type: string
+    Status:
+      type: object
+      properties:
+        status:
+          type: string
+    Admin:
+      type: object
+      properties:
+        username:
+          type: string
+        password:
+          type: string
+        enabled:
+          type: boolean
+    Tenant:
+      type: object
+      properties:
+        name:
+          type: string
+    Active:
+      type: object
+      properties:
+        active:
+          type: boolean
+    Route:
+      type: object
+      properties:
+        routeId:
+          type: string
+        name:
+          type: string
+        pathPattern:
+          type: string
+        targetBaseUrl:
+          type: string
+        targetPathPrefix:
+          type: string
+        requestsPerMinute:
+          type: integer
+        responseTimeoutMs:
+          type: integer
+        idempotencyEnabled:
+          type: boolean
+        active:
+          type: boolean
+        allowedMethods:
+          type: array
+          items:
+            type: string
+        headerRules:
+          type: array
+          items:
+            $ref: '#/components/schemas/Header'
+    Header:
+      type: object
+      properties:
+        direction:
+          type: string
+        action:
+          type: string
+        headerName:
+          type: string
+        headerValue:
+          type: string

@@ -1,0 +1,62 @@
+name: Deploy approved images
+on:
+  workflow_dispatch:
+    inputs:
+      registry:
+        description: Registry and repository prefix without trailing slash
+        required: true
+      host:
+        description: Gateway DNS name
+        required: true
+      namespace:
+        description: Existing Kubernetes namespace
+        required: true
+      management:
+        description: Management SHA256 digest (64 hex characters)
+        required: true
+      gateway:
+        description: Gateway SHA256 digest
+        required: true
+      analytics:
+        description: Analytics SHA256 digest
+        required: true
+permissions: {contents: read}
+concurrency: gatekeeper-release
+jobs:
+  deploy:
+    if: github.ref == 'refs/heads/main'
+    environment: production
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: azure/setup-kubectl@v4
+      - name: Validate and roll out pinned images
+        env:
+          CONFIG: ${{ secrets.KUBE_CONFIG_BASE64 }}
+          SETTINGS: ${{ toJSON(inputs) }}
+        run: |
+          set -euo pipefail
+          umask 077
+          export KUBECONFIG="$RUNNER_TEMP/config"
+          trap 'rm -f "$KUBECONFIG"' EXIT
+          printf %s "$CONFIG" | base64 -d > "$KUBECONFIG"
+          test -s "$KUBECONFIG"
+          python - <<'PY'
+          import os,re,json,pathlib
+          i=json.loads(os.environ['SETTINGS'])
+          assert re.fullmatch('[a-z0-9][a-z0-9.:-]*(/[a-z0-9._-]+)*',i['registry'])
+          assert re.fullmatch('[a-z0-9][a-z0-9.-]+',i['host'])
+          assert re.fullmatch('[a-z0-9][a-z0-9-]*',i['namespace'])
+          p=pathlib.Path('deploy/stack.yaml')
+          s=p.read_text().replace('api.example.invalid',i['host'])
+          for app in ('gateway','analytics','management'):
+              assert re.fullmatch('[a-f0-9]{64}',i[app])
+              s=s.replace('gatekeeper/'+app+':local',i['registry']+'/'+app+'@sha256:'+i[app])
+          p.write_text(s)
+          PY
+          ns=$(jq -r .namespace <<<"$SETTINGS")
+          kubectl -n "$ns" apply -k deploy --dry-run=server
+          kubectl -n "$ns" apply -k deploy
+          for workload in deployment/management deployment/analytics statefulset/gateway; do
+            kubectl -n "$ns" rollout status "$workload" --timeout=8m
+          done

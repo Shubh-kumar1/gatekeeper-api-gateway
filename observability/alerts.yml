@@ -15,3 +15,16 @@ groups:
         for: 2m
         labels: {severity: warning}
         annotations: {summary: "p95 over 500 ms. Inspect slow traces."}
+      - alert: GatewayEventLoss
+        expr: increase(gatekeeper_outbox_enqueue_failures_total[5m]) > 0
+        labels: {severity: critical}
+        annotations: {summary: "Event persistence failed. Check Redis and the gateway spool volume."}
+      - alert: GatewayBacklog
+        expr: max(gatekeeper_outbox_pending) > 1000
+        for: 2m
+        labels: {severity: warning}
+        annotations: {summary: "Kafka delivery backlog is sustained. Check broker availability and disk space."}
+      - alert: GatewayDiskFallback
+        expr: increase(gatekeeper_outbox_spooled_total[5m]) > 0
+        labels: {severity: warning}
+        annotations: {summary: "Redis enqueue failed. Verify disk replay before scaling down."}
