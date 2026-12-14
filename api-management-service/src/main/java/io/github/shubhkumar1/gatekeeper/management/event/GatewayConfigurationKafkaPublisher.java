@@ -11,6 +11,9 @@ import tools.jackson.databind.ObjectMapper;
 
 @Component
 public class GatewayConfigurationKafkaPublisher {
+    @org.springframework.beans.factory.annotation.Value("${gatekeeper.events.enabled:true}")
+    private boolean eventsEnabled = true;
+
 
     private final KafkaTemplate<String, String> kafkaTemplate;
     private final ObjectMapper objectMapper;
@@ -26,6 +29,7 @@ public class GatewayConfigurationKafkaPublisher {
 
     @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)
     public void publish(GatewayConfigurationChangeEvent event) {
+        if (!eventsEnabled) return;
 
         String key = event.getOrganizationId() + ":" +
                 (event.getRouteId() == null ? "organization" : event.getRouteId());

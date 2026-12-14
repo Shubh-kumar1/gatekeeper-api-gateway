@@ -1,0 +1,46 @@
+services:
+  - type: web
+    name: gk-management-shubh
+    runtime: docker
+    region: oregon
+    plan: free
+    dockerfilePath: ./Dockerfile
+    healthCheckPath: /health
+    envVars:
+      - key: GATEKEEPER_BIND_ADDRESS
+        value: 0.0.0.0
+      - key: SERVER_PORT
+        value: "10000"
+      - key: JAVA_TOOL_OPTIONS
+        value: "-XX:ActiveProcessorCount=2 -Xss512k -Xmx240m"
+      - key: SPRING_KAFKA_LISTENER_AUTO_STARTUP
+        value: "false"
+      - key: GATEKEEPER_KAFKA_SERVERS
+        value: localhost:9092
+      - key: GATEKEEPER_EVENTS_ENABLED
+        value: "false"
+      - key: GATEKEEPER_REDIS_URL
+        fromService:
+          type: keyvalue
+          name: gatekeeper-redis
+          property: connectionString
+      - key: SERVICE
+        value: api-management-service
+      - key: GATEKEEPER_DB_URL
+        value: jdbc:postgresql://dpg-dcg0ienlot8c73cv4ea0-a:5432/gatekeeper_postgres
+      - key: GATEKEEPER_DB_USER
+        fromDatabase:
+          name: gatekeeper-postgres
+          property: user
+      - key: GATEKEEPER_DB_PASSWORD
+        fromDatabase:
+          name: gatekeeper-postgres
+          property: password
+      - key: GATEKEEPER_PLATFORM_PASSWORD
+        generateValue: true
+      - key: GATEKEEPER_GATEWAY_PASSWORD
+        generateValue: true
+      - key: GATEKEEPER_JWT_SECRET
+        generateValue: true
+      - key: GATEKEEPER_PUBLIC_GATEWAY_ORIGIN
+        value: https://gateway.invalid

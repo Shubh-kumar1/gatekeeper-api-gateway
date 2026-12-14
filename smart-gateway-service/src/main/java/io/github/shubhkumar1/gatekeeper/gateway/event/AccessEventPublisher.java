@@ -21,6 +21,9 @@ import tools.jackson.databind.ObjectMapper;
 
 @Component
 public class AccessEventPublisher {
+    @org.springframework.beans.factory.annotation.Value("${gatekeeper.events.enabled:true}")
+    private boolean eventsEnabled = true;
+
     public record AccessEvent(String eventId, Long organizationId, String routeId, String method,
                               int status, String outcome, long durationMs, Instant occurredAt) {}
 
@@ -131,6 +134,7 @@ public class AccessEventPublisher {
     }
 
     public void publish(GatewayRoute route, String method, int status, String outcome, long durationMs) {
+        if (!eventsEnabled) return;
         var event = new AccessEvent(UUID.randomUUID().toString(), route == null ? null : route.getOrganizationId(),
                 route == null ? null : route.getRouteId(), method, status, outcome, durationMs, Instant.now());
         try {
@@ -149,6 +153,7 @@ public class AccessEventPublisher {
 
     @Scheduled(fixedDelay = 50)
     public void tick() {
+        if (!eventsEnabled) return;
         if (System.currentTimeMillis() < resumeAt || !busy.compareAndSet(false,true)) return;
         Thread.startVirtualThread(() -> {
             try {
