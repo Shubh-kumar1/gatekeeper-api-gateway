@@ -1,5 +1,7 @@
 # GateKeeper API Gateway
 
+[Redis Sentinel and Kafka quorum recovery](recovery/clusters.md)
+
 [Watch the 55-second failover recording](docs/failover.mp4) · [Architecture and ER diagrams](docs/architecture.md) · [Management OpenAPI](docs/openapi.yaml) · [Kubernetes deployment](deploy/README.md)
 
 **Measured locally** — 299,828 successful requests out of 300,000 over five minutes at 1,000 requests/s, with 18.09 ms p95. The two-replica [failure tests](performance/ha/README.md) cover crash recovery and a rolling restart. Kubernetes resources were validated offline.

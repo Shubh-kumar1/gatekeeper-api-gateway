@@ -1,5 +1,7 @@
 # Kafka access event recovery
 
+[Redis Sentinel and Kafka quorum recovery](clusters.md)
+
 Every gateway response that reaches the access publisher writes a JSON event to a Redis sorted set before returning. The key is `gk:outbox:v1:<namespace>:<topic>`. All replicas of one deployment should use the same GATEKEEPER_OUTBOX_NAMESPACE (default `default`) and topic. Drain the queue before changing either setting.
 
 A worker leases up to 256 events atomically using Redis server time. Leases expire after 15 seconds. The worker removes only Kafka-acknowledged records and backs off after failure. A replica can reclaim expired leases after a crash. Kafka producer idempotence and acks=all are enabled. The existing analytics consumer saves by event ID, so a retry after a missing acknowledgment writes to the same MongoDB document. Analytics errors that exhaust retries go to the access topic with suffix .DLT.

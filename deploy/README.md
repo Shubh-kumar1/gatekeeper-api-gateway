@@ -1,5 +1,7 @@
 # Portable Kubernetes release
 
+[Redis Sentinel and Kafka quorum recovery](../recovery/clusters.md)
+
 Offline target is Kubernetes 1.32 with a default storage class. The manifests use local image names and an invalid DNS suffix deliberately. No infrastructure is provisioned. Run `pip install pyyaml kubernetes-validate openapi-spec-validator` followed by `python deploy/check.py`. Use `kubectl kustomize deploy` to inspect the combined manifests.
 
 ## Before rollout
