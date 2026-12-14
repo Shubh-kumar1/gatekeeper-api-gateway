@@ -15,7 +15,10 @@ export function Login({onSignIn, message}: {onSignIn: (s: Session) => void; mess
     try {
       const username = String(fields.get('username')).trim().toLowerCase()
       const role = ['tenant','platform','admin'].find(name => name === username)
-      if (role && fields.get('password') === role[0].toUpperCase()+role.slice(1)+'123') {
+      if (role) {
+        if (fields.get('password') !== role[0].toUpperCase()+role.slice(1)+'123') {
+          throw Error('Incorrect demo password. Check capitalization under Demo accounts.')
+        }
         const paths = ['/time','/v2/payments/charge','/auth/session']
         onSignIn({token:'demo:'+role,organization:role+' demo',gatewayOrigin:'https://gateway.invalid',
           routes:paths.slice(0,role === 'tenant'?1:3).map((pathPattern,index)=>({
