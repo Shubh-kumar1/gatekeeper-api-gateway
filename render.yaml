@@ -2,83 +2,92 @@ services:
   - type: web
     name: gatekeeper-management
     runtime: docker
+    region: oregon
     plan: free
     dockerfilePath: ./Dockerfile
     healthCheckPath: /health
     envVars:
-      - key: SERVICE
-        value: api-management-service
+      - key: SPRING_PROFILES_ACTIVE
+        value: prod,renderfree
       - key: GATEKEEPER_BIND_ADDRESS
         value: 0.0.0.0
       - key: SERVER_PORT
         value: "10000"
       - key: JAVA_TOOL_OPTIONS
-        value: "-XX:ActiveProcessorCount=2 -Xss512k"
+        value: "-XX:ActiveProcessorCount=2 -Xss512k -Xmx240m"
+      - key: SPRING_KAFKA_LISTENER_AUTO_STARTUP
+        value: "false"
       - key: GATEKEEPER_KAFKA_SERVERS
-        sync: false
-      - key: GATEKEEPER_DB_URL
-        sync: false
-      - key: GATEKEEPER_DB_USER
-        sync: false
-      - key: GATEKEEPER_DB_PASSWORD
-        sync: false
-      - key: GATEKEEPER_PLATFORM_PASSWORD
-        sync: false
-      - key: GATEKEEPER_GATEWAY_PASSWORD
-        sync: false
-      - key: GATEKEEPER_JWT_SECRET
-        sync: false
+        value: localhost:9092
+      - key: GATEKEEPER_EVENTS_ENABLED
+        value: "false"
       - key: GATEKEEPER_REDIS_URL
-        sync: false
+        fromService:
+          type: keyvalue
+          name: gatekeeper-redis
+          property: connectionString
+      - key: SERVICE
+        value: api-management-service
+      - key: GATEKEEPER_DB_URL
+        value: jdbc:postgresql://dpg-dcg0ienlot8c73cv4ea0-a:5432/gatekeeper_postgres
+      - key: GATEKEEPER_DB_USER
+        fromDatabase:
+          name: gatekeeper-postgres
+          property: user
+      - key: GATEKEEPER_DB_PASSWORD
+        fromDatabase:
+          name: gatekeeper-postgres
+          property: password
+      - key: GK_RENDER_PLATFORM_SECRET
+        generateValue: true
+      - key: GK_RENDER_GATEWAY_SECRET
+        generateValue: true
+      - key: GK_RENDER_SIGNING_SECRET
+        generateValue: true
       - key: GATEKEEPER_PUBLIC_GATEWAY_ORIGIN
-        sync: false
-      - key: GATEWAY_HISTORY_URI
-        sync: false
+        value: https://gateway.invalid
+      - key: GK_INITIAL_TENANT_PASSWORD
+        generateValue: true
   - type: web
     name: gatekeeper-gateway
     runtime: docker
+    region: oregon
     plan: free
     dockerfilePath: ./Dockerfile
     healthCheckPath: /health
     envVars:
+      - key: SPRING_PROFILES_ACTIVE
+        value: prod,renderfree
+      - key: GATEKEEPER_BIND_ADDRESS
+        value: 0.0.0.0
+      - key: SERVER_PORT
+        value: "10000"
+      - key: JAVA_TOOL_OPTIONS
+        value: "-XX:ActiveProcessorCount=2 -Xss512k -Xmx240m"
+      - key: SPRING_KAFKA_LISTENER_AUTO_STARTUP
+        value: "false"
+      - key: GATEKEEPER_KAFKA_SERVERS
+        value: localhost:9092
+      - key: GATEKEEPER_EVENTS_ENABLED
+        value: "false"
+      - key: GATEKEEPER_REDIS_URL
+        fromService:
+          type: keyvalue
+          name: gatekeeper-redis
+          property: connectionString
       - key: SERVICE
         value: smart-gateway-service
-      - key: GATEKEEPER_BIND_ADDRESS
-        value: 0.0.0.0
-      - key: SERVER_PORT
-        value: "10000"
-      - key: JAVA_TOOL_OPTIONS
-        value: "-XX:ActiveProcessorCount=2 -Xss512k"
-      - key: GATEKEEPER_KAFKA_SERVERS
-        sync: false
-      - key: GATEKEEPER_GATEWAY_PASSWORD
-        sync: false
       - key: GATEKEEPER_MANAGEMENT_URL
-        sync: false
-      - key: GATEKEEPER_REDIS_URL
-        sync: false
+        fromService:
+          name: gatekeeper-management
+          type: web
+          envVarKey: RENDER_EXTERNAL_URL
+      - key: GK_RENDER_GATEWAY_SECRET
+        fromService:
+          name: gatekeeper-management
+          type: web
+          envVarKey: GK_RENDER_GATEWAY_SECRET
       - key: GATEKEEPER_CONSOLE_ORIGINS
-        sync: false
+        value: https://gatekeeper-api-gateway.vercel.app
       - key: GATEKEEPER_ALLOWED_UPSTREAMS
-        sync: false
-      - key: GATEKEEPER_KEY_ROUTES
-        sync: false
-  - type: web
-    name: gatekeeper-analytics
-    runtime: docker
-    plan: free
-    dockerfilePath: ./Dockerfile
-    healthCheckPath: /health
-    envVars:
-      - key: SERVICE
-        value: analytics-service
-      - key: GATEKEEPER_BIND_ADDRESS
-        value: 0.0.0.0
-      - key: SERVER_PORT
-        value: "10000"
-      - key: JAVA_TOOL_OPTIONS
-        value: "-XX:ActiveProcessorCount=2 -Xss512k"
-      - key: GATEKEEPER_KAFKA_SERVERS
-        sync: false
-      - key: GATEKEEPER_MONGODB_URI
-        sync: false
+        value: 1=https://gatekeeper-api-gateway.vercel.app

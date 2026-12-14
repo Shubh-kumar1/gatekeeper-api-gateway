@@ -26,6 +26,7 @@ import static com.mongodb.client.model.Aggregates.*;
 import static com.mongodb.client.model.Filters.*;
 import static com.mongodb.client.model.Accumulators.*;
 
+@org.springframework.context.annotation.Profile("!renderfree")
 @RestController
 @ConditionalOnProperty(name = "gateway.history.uri")
 class HistoryController {

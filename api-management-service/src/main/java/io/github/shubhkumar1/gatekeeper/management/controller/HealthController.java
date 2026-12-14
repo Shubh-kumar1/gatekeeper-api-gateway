@@ -23,7 +23,7 @@ public class HealthController {
     @GetMapping
     public ResponseEntity<HealthResponse> health() {
         String dbStatus = healthService.getHealth();
-        return ResponseEntity.ok(
+        return ResponseEntity.ok().header("X-Gatekeeper-Service", "api-management-service").body(
                 new HealthResponse("UP", dbStatus, LocalDateTime.now()));
     }
 }

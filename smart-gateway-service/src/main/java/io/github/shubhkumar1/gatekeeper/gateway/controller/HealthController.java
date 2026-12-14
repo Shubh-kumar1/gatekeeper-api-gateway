@@ -22,7 +22,7 @@ public class HealthController {
 
     @GetMapping
     public ResponseEntity<HealthResponse> health() {
-        return ResponseEntity.ok(
+        return ResponseEntity.ok().header("X-Gatekeeper-Service", "smart-gateway-service").body(
                 new HealthResponse(serviceName, serviceDescription, "UP"));
     }
 }
