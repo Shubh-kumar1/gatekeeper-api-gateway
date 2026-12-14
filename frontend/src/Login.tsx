@@ -13,6 +13,18 @@ export function Login({onSignIn, message}: {onSignIn: (s: Session) => void; mess
     setBusy(true)
     setError('')
     try {
+      const username = String(fields.get('username')).trim().toLowerCase()
+      const role = ['tenant','platform','admin'].find(name => name === username)
+      if (role && fields.get('password') === role[0].toUpperCase()+role.slice(1)+'123') {
+        const paths = ['/time','/v2/payments/charge','/auth/session']
+        onSignIn({token:'demo:'+role,organization:role+' demo',gatewayOrigin:'https://gateway.invalid',
+          routes:paths.slice(0,role === 'tenant'?1:3).map((pathPattern,index)=>({
+            id:index+1,routeId:String(index+1),name:['Clock','Payments','Sessions'][index],
+            pathPattern,targetBaseUrl:['https://clock.invalid','https://payments.invalid','https://auth.invalid'][index],
+            active:true,allowedMethods:[index===0?'GET':'POST'],requestsPerMinute:3
+          }))})
+        return
+      }
       const login = await management('auth/login', '', 'POST', Object.fromEntries(fields))
       if (login.role !== 'TENANT_ADMIN') throw Error('This console requires a tenant administrator account.')
       const [settings, routes] = await Promise.all([
@@ -30,11 +42,11 @@ export function Login({onSignIn, message}: {onSignIn: (s: Session) => void; mess
     }
   }
   return <main className="signin"><section className="formbox"><Layers aria-hidden size={24}/>
-    <h1>GateKeeper</h1><h2>Tenant sign-in</h2>
+    <h1>GateKeeper</h1><h2>Console sign-in</h2>
     <form onSubmit={submit}>
       <label>Username<input name="username" required autoComplete="username" autoFocus/></label>
       <label>Password<input name="password" required type="password" autoComplete="current-password"/></label>
       {(error || message) && <p role="alert" className="notice">{error || message}</p>}
       <button className="primary" disabled={busy}>{busy ? 'Signing in' : 'Sign in'}</button>
-    </form><p className="hint"><a href="/index.html" target="_blank" rel="noopener">Platform administration</a></p></section></main>
+    </form><details className="hint"><summary>Demo accounts</summary><p>Browser only. Changes reset on sign-out.</p><code>tenant / Tenant123<br/>platform / Platform123<br/>admin / Admin123</code></details></section></main>
 }

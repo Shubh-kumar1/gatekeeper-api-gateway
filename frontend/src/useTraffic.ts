@@ -2,7 +2,7 @@ import {useCallback, useEffect, useRef, useState} from 'react'
 import type {Entry} from './model'
 
 type Summary = Pick<Entry, 'id' | 'time' | 'path' | 'method' | 'service' | 'status' | 'ms' | 'release' | 'cache' | 'traceId' | 'circuit' | 'attempts'>
-type Connection = 'Connecting' | 'Live history' | 'Feed unavailable'
+type Connection = 'Demo' | 'Connecting' | 'Live history' | 'Feed unavailable'
 
 export function useTraffic(token: string, logout: (reason: string) => void) {
   const [entries, setEntries] = useState<Entry[]>([])
@@ -16,6 +16,7 @@ export function useTraffic(token: string, logout: (reason: string) => void) {
   }, [])
 
   useEffect(() => {
+    if (token.startsWith('demo:')) { setConnection('Demo'); return }
     const controller = new AbortController()
     let timer: ReturnType<typeof setTimeout>
     async function poll() {

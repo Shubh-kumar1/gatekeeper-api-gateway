@@ -1,4 +1,4 @@
-import {useState,type FormEvent} from 'react'
+import {useRef,useState,type FormEvent} from 'react'
 import {ArrowUpRight,Check,Save,Send} from 'lucide-react'
 import {Releases} from './Releases'
 import {Keys} from './Keys'
@@ -8,8 +8,23 @@ import type {Page} from './App'
 type Props={page:Page;routes:Route[];setRoutes:(r:Route[])=>void;token:string;logout:()=>void;gatewayOrigin:string;notify:(s:string)=>void;drill:(s:string)=>void;record:(e:Entry)=>void}
 export function Workspace({page,routes,setRoutes,token,logout,gatewayOrigin,notify,drill,record}:Props){
  const [busy,wait]=useState(false),[error,fail]=useState(''),[chosen,select]=useState<number[]>([]),[edit,editing]=useState<number|null>(null),[name,rename]=useState(''),[method,verb]=useState('GET'),[path,url]=useState(routes.find(r=>r.active&&!r.pathPattern.includes('*')&&!r.pathPattern.includes('{'))?.pathPattern || '/health'),[body,payload]=useState(''),[headers,changeHeaders]=useState('{}')
+ const demo=token.startsWith('demo:')
+ const hits=useRef(new Map<string,number[]>())
+ function simulate(){
+   const route=routes.find(r=>r.active && r.pathPattern===path)
+   const now=Date.now()
+   const recent=(hits.current.get(path)??[]).filter(t=>now-t<60000)
+   const status=!route?404:!route.allowedMethods.includes(method)?405:recent.length>=3?429:200
+   if(status===200)hits.current.set(path,recent.concat(now))
+   return new Response(JSON.stringify({demo:true,status,path,time:new Date(now).toISOString()}),{
+     status,headers:{'X-GateKeeper-Request-Id':crypto.randomUUID(),'Content-Type':'application/json'}})
+ }
  async function update(ids:number[],patch:Partial<Route>){
    const original=routes;const pending=routes.map(r=>ids.includes(r.id)?{...r,...patch}:r)
+   if(demo){
+     if(token==='demo:platform')return fail('Platform preview is read-only. Sign in as admin to edit all routes.')
+     setRoutes(pending);editing(null);select([]);notify('Local demo updated');return
+   }
    wait(true);setRoutes(pending);fail('');editing(null)
    const results=await Promise.allSettled(pending.filter(r=>ids.includes(r.id)).map(async r=>{return 'active' in patch?management('tenant/routes/'+r.id+'/status',token,'PATCH',{active:r.active}):management('tenant/routes/'+r.id,token,'PUT',r)}))
    const changes=pending.filter(r=>ids.includes(r.id));const resolved=new Map<number,Route>()
@@ -22,13 +37,14 @@ export function Workspace({page,routes,setRoutes,token,logout,gatewayOrigin,noti
    if(!new URL('/gateway'+path,location.origin).pathname.startsWith('/gateway/')||!/^\/(?!\/)/.test(path)||path.includes('\\')||path.split(/[/?#]/).includes('..'))throw Error('Enter a gateway path beginning with one slash.')
    const h=JSON.parse(headers);if(!h||typeof h!=='object'||Array.isArray(h)||Object.values(h).some(v=>typeof v!=='string'))throw Error('Headers must be a JSON object with string values.')
    if(body&&method!=='GET'&&!Object.keys(h).some(k=>k.toLowerCase()==='content-type'))h['Content-Type']='application/json'
-   const start=performance.now();const res=await fetch(gatewayOrigin+path,{credentials:'omit',referrerPolicy:'no-referrer',method,headers:h,body:method==='GET'||!body?undefined:body,signal:AbortSignal.timeout(15000),redirect:'manual'});const ttfb=Math.round(performance.now()-start);const text=await res.text()
+   const start=performance.now();const res=demo?simulate():await fetch(gatewayOrigin+path,{credentials:'omit',referrerPolicy:'no-referrer',method,headers:h,body:method==='GET'||!body?undefined:body,signal:AbortSignal.timeout(15000),redirect:'manual'});const ttfb=Math.round(performance.now()-start);const text=await res.text()
    const requestId=res.headers.get('X-GateKeeper-Request-Id')
    if(!requestId)throw Error('The gateway request ID is unavailable. Check the gateway origin and CORS configuration.')
    const route=routes.find(r=>matches(r,path.split('?')[0]))
    record({id:requestId,time:Date.now(),method,path,body:method==='GET'?'':body,headers:Object.fromEntries(Object.entries(h as Record<string,string>).filter(([key])=>!["x-api-key","authorization","cookie","proxy-authorization"].includes(key.toLowerCase()))),response:text,responseHeaders:Object.fromEntries(res.headers),service:route?hostname(route.targetBaseUrl):'gateway',ms:Math.round(performance.now()-start),ttfb,status:res.status})
  }catch(e){fail((e as Error).message+' Check the request and try again.')}finally{wait(false)}}
  const feedback=error&&<p className="notice" role="alert">{error}</p>
+ if(demo && (page==='Settings'||page==='Releases'))return <section className="formbox"><h2>{token.slice(5)} demo</h2><p>Changes stay in this tab. Releases and API keys require a connected account.</p><p>Send GET /time four times in one minute to simulate HTTP 429.</p><button onClick={logout}>Sign out</button></section>
  if(page==='Releases')return <Releases routes={routes} token={token} setRoutes={setRoutes} notify={notify}/>
  if(page==='Settings')return <section className="formbox"><h2>Management connection</h2><p className="hint">Signed in as a tenant administrator.</p><button disabled={busy} onClick={async()=>{
    wait(true)
