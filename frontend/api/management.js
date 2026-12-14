@@ -2,7 +2,8 @@ export default async function handler(req,res) {
   res.setHeader('Cache-Control','no-store')
   if(req.query.route==='time' && req.method==='GET')
     return res.status(200).json({utc:new Date().toISOString()})
-  const origin=process.env.GK_MANAGEMENT
+  const hosted=process.env.VERCEL_PROJECT_PRODUCTION_URL==='gatekeeper-api-gateway.vercel.app'||req.headers.host==='gatekeeper-api-gateway.vercel.app'
+  const origin=process.env.GK_MANAGEMENT || (hosted?'https://gatekeeper-management-5150.onrender.com':null)
   if(!origin || !/^https:\/\/[a-z0-9-]+\.onrender\.com\/?$/i.test(origin))
     return res.status(503).json({message:'Management service is not configured.'})
   const route=req.query.route
@@ -19,7 +20,7 @@ export default async function handler(req,res) {
     if(result.status===204)return res.status(204).end()
     const data=await result.json()
     if(result.ok && route==='tenant/console' && data.gatewayOrigin==='https://gateway.invalid'){
-      const gateway=process.env.GK_GATEWAY
+      const gateway=process.env.GK_GATEWAY || (hosted?'https://gatekeeper-gateway-gskq.onrender.com':null)
       if(!gateway || !/^https:\/\/[a-z0-9-]+\.onrender\.com\/?$/i.test(gateway))
         return res.status(503).json({message:'Gateway URL is not configured.'})
       data.gatewayOrigin=new URL(gateway).origin
