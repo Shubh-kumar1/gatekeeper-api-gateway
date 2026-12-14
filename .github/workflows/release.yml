@@ -7,8 +7,8 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 12
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-java@v4
+      - uses: actions/checkout@v5
+      - uses: actions/setup-java@v5
         with:
           distribution: temurin
           java-version: '21'
@@ -31,14 +31,16 @@ jobs:
       GATEKEEPER_ALLOWED_UPSTREAMS: 1=http://upstream,1=http://candidate
       GATEKEEPER_CANDIDATES: 1:release-catalog=http://candidate
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
       - name: Generate disposable credentials
         shell: python
         run: |
           import os, secrets
           with open(os.environ["GITHUB_ENV"], "a") as output:
               for name in ("GATEKEEPER_DB_PASSWORD", "GATEKEEPER_GATEWAY_PASSWORD", "GATEKEEPER_PLATFORM_PASSWORD", "GATEKEEPER_JWT_SECRET", "CI_TENANT_PASSWORD"):
-                  print(name + "=" + secrets.token_hex(32), file=output)
+                  value = secrets.token_hex(32)
+                  print("::add-mask::" + value)
+                  print(name + "=" + value, file=output)
       - run: docker compose config --quiet
       - run: docker compose up --build -d
       - run: python3 ci/smoke.py
@@ -60,7 +62,7 @@ jobs:
         run: |
           mkdir -p "$RUNNER_TEMP/images"
           for service in management gateway analytics; do
-            image=$(docker compose images -q "$service" | head -1)
+            image=$(docker inspect --format '{{.Config.Image}}' "$(docker compose ps -q "$service")")
             docker image save "$image" -o "$RUNNER_TEMP/images/service.tar"
             docker run --rm -v "$RUNNER_TEMP/images:/scan:ro" -v gk-trivy:/root/.cache/ aquasec/trivy:0.77.0 image --input /scan/service.tar --scanners vuln --severity HIGH,CRITICAL --ignore-unfixed --exit-code 1
           done
