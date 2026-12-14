@@ -1,0 +1,16 @@
+# Two-replica local gateway
+
+Run from the repo root with Java 21, Node 24 and k6. Use the same development environment as the batched benchmark. Set JAVA_HOME, POOL_DIR (private absolute directory for logs, summaries and per-instance disk queues), POOL_JAR (absolute executable gateway jar), AGENT_JAR (OpenTelemetry agent) and GATEKEEPER_GATEWAY_PASSWORD. Supply the normal gateway settings including management on 18300, Kafka on 19092, shared Redis on 6379, tenant 1 catalog upstream on 18303, key rules and tracing. Keep each spool directory between restarts.
+
+Start `node performance/ha/pool.cjs`. Reserve loopback ports 18500–18503 and 19501–19502. [Open the monitor](http://127.0.0.1:18503/). Send 4,500 GETs starts a bounded catalog stream. Crash gateway 1 terminates the first JVM. Watch the second take traffic and check the new PID when readiness passes. Rolling restart waits for in-flight requests before replacing each process and checks readiness before proceeding. With no candidate, it reuses the current jar. To stage a different trusted build, put a complete executable candidate.jar in POOL_DIR before starting the roll. Promote the verified jar to POOL_JAR for subsequent supervisor starts. A failed readiness check halts the rollout. There is no automatic release rollback. Use Ctrl+C to stop the supervisor and its children.
+
+The local HTTP proxy on 18500 balances /edge-tools/ traffic round robin across ready instances. Only GET transport failures before response headers are eligible for one retry. Application 5xx responses pass through. Upstream attempts include retries. This development harness buffers bodies up to 1 MiB and shares one loopback caller IP. The proxy, Redis, Kafka and upstream remain single points of failure. Keep the monitor on loopback.
+
+Use the [benchmark fixtures](../README.md) first. Run node performance/ha/shared.cjs once per rate window. Run k6 run performance/load.js with POOL=1, MODE=forward, RPS set to the desired step, SECONDS_PER_STAGE=30 and RESULT set to a fresh absolute file in POOL_DIR named like 10-pool-400.json. Disable fixtures afterwards. The dashboard catalog stream uses the existing catalog route independently.
+
+
+## Local results · December 14, 2026
+
+Two JVMs with 210 MiB heaps and three active processors each, shared laptop, Java tracing agent, Redis AOF always. The [k6 summaries](results/) report verified HTTP responses. The initial crash run preceded the stable Host header correction. The repeat returned 22,459 valid responses and 41 HTTP 503s in 75 seconds at 300/s. The replacement became ready in 17 seconds. The supervisor recorded 15 GET retries. The rolling restart used the same artifact and completed in 32 seconds with 5,501 successful requests, no failures or missed starts at 50/s. Shared checks produced 10 allowed and 40 limited requests, one original write, 19 pending conflicts and 20 replays.
+
+The 30-second ramp peaked at 2,701.8 verified responses/s at a target of 3,000/s with 1,009 failures and 7,856 missed starts. Only 400/s met the original latency, failure and zero-drop criteria. At 600/s over 60 seconds, 29 failed and eight starts were missed. These short local tests do not establish sustained capacity.

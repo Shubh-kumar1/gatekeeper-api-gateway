@@ -75,3 +75,5 @@ The runner uses uniform 30-second steps and stops ramping on overload. The recor
 - Across two gateway processes, 50 concurrent requests produced 10 accepted and 40 limited. Of 40 simultaneous writes sharing a key, one forwarded and 39 received pending conflicts. A later retry replayed the response. Changing the payload produced 409.
 - With local management writes paused and PGPASSWORD set for the gatekeeper role, run `pwsh -File performance/restore.ps1`. PostgreSQL 18 restored the dump into a disposable loopback cluster on 19405. All 11 table counts matched. This checks restore and counts only.
 - Finish with `node performance/fixtures.cjs disable` using a fresh tenant token. Keep tokens, logs and database backups outside the repository.
+
+[Two-replica failover and load results](ha/README.md)

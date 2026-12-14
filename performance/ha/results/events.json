@@ -1,0 +1,74 @@
+[
+  {
+    "time": "7:50:04 pm",
+    "message": "Gateway 1 ready · PID 17884",
+    "errors": 1575,
+    "retries": 15
+  },
+  {
+    "time": "7:49:47 pm",
+    "message": "Gateway 1 stopped",
+    "errors": 1575,
+    "retries": 14
+  },
+  {
+    "time": "7:49:47 pm",
+    "message": "Crash requested · 2 in flight",
+    "errors": 1575,
+    "retries": 0
+  },
+  {
+    "time": "7:43:58 pm",
+    "message": "Rolling restart complete",
+    "errors": 0,
+    "retries": 0
+  },
+  {
+    "time": "7:43:58 pm",
+    "message": "Gateway 2 ready · PID 13796",
+    "errors": 0,
+    "retries": 0
+  },
+  {
+    "time": "7:43:44 pm",
+    "message": "Gateway 2 stopped",
+    "errors": 0,
+    "retries": 0
+  },
+  {
+    "time": "7:43:44 pm",
+    "message": "Draining gateway 2",
+    "errors": 0,
+    "retries": 0
+  },
+  {
+    "time": "7:43:44 pm",
+    "message": "Gateway 1 ready · PID 19276",
+    "errors": 0,
+    "retries": 0
+  },
+  {
+    "time": "7:43:26 pm",
+    "message": "Gateway 1 stopped",
+    "errors": 0,
+    "retries": 0
+  },
+  {
+    "time": "7:43:26 pm",
+    "message": "Draining gateway 1",
+    "errors": 0,
+    "retries": 0
+  },
+  {
+    "time": "7:43:06 pm",
+    "message": "Gateway 1 ready · PID 30736",
+    "errors": 0,
+    "retries": 0
+  },
+  {
+    "time": "7:43:06 pm",
+    "message": "Gateway 2 ready · PID 8644",
+    "errors": 0,
+    "retries": 0
+  }
+]

@@ -1,0 +1,31 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>GateKeeper · Replicas</title>
+<style>
+*{box-sizing:border-box}body{background:#f6f5f0;color:#202924;margin:24px auto;padding:0 16px;max-width:1024px;font:14px system-ui}header,nav{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}h1{font-size:22px;letter-spacing:-.6px}button{padding:10px;background:#006650;color:white;border:none;cursor:pointer}button:disabled{background:#66736f}section{background:white;padding:14px;border:1px solid #ccd3cd;margin:12px 0;overflow:auto}b,td,th,code,p{font:13px Consolas,monospace}code{color:#006650}table{width:100%;white-space:nowrap;text-align:right;border-collapse:collapse}td,th{padding:7px;border-bottom:1px solid #ddd}td:first-child,th:first-child{text-align:left}svg{width:100%;height:110px;background:repeating-linear-gradient(#edf0ec 0 1px,transparent 1px 25%)}p{margin:8px 0}h2{font-size:15px;margin:4px 0 10px}
+</style>
+<header><h1>GateKeeper / Replicas</h1><nav><button id="traffic">Send 4,500 GETs</button><button disabled id="crash">Crash gateway 1</button><button disabled id="roll">Rolling restart</button></nav></header>
+<header><code id="stage" role="status">Connecting</code><b id="stats"></b></header>
+<section><table><thead><tr><th>Instance</th><th>PID</th><th>State</th><th>In flight</th><th>Attempts/s</th><th>Total</th></tr></thead><tbody id="nodes"></tbody></table>
+<svg viewBox="0 0 900 120" preserveAspectRatio="none" aria-label="Attempts per second by replica"><path id="a" stroke="#006650" stroke-width="3" fill="none"/><path id="b" stroke="#474d4b" stroke-width="2" stroke-dasharray="6 3" fill="none"/></svg>
+<header><code>1 solid · 2 dashed · last 90 s</code><b id="peak"></b></header></section>
+<section><h2>Lifecycle · local time</h2><div id="events"></div></section>
+<section><h2>Completed runs · k6</h2><table><thead><tr><th>Run</th><th>Target/s</th><th>OK/s</th><th>p95 ms</th><th>Failed</th><th>Missed</th></tr></thead><tbody id="runs"></tbody></table></section>
+<script>
+const el=id=>document.getElementById(id)
+function rows(id,data){el(id).replaceChildren(...data.map(row=>{const tr=document.createElement('tr');for(const v of row)tr.insertCell().textContent=v;return tr}))}
+async function refresh(){
+try{
+const s=await (await fetch('/state')).json()
+el('stage').textContent=s.stage+' · localhost:18500'
+el('stats').textContent=s.retries+' GET retries · '+s.errors+' proxy / 5xx failures'
+rows('nodes',s.nodes.map(n=>['gw-'+n.id,n.pid||'—',n.state,n.active,n.rps,n.total]))
+rows('runs',s.runs.reverse().map(r=>[r.name,r.target,r.successfulRps.toFixed(1),r.latency['p(95)'].toFixed(2),r.errors,r.dropped]))
+const peak=Math.max(1,...s.history.flat())
+el('peak').textContent='Scale '+peak+'/s'
+for(const [i,k] of ['a','b'].entries())el(k).setAttribute('d',s.history.map((v,j)=>(j?'L':'M')+(900-(s.history.length-j)*10)+' '+(118-v[i]*115/peak)).join(' '))
+el('events').replaceChildren(...s.events.slice(0,10).map(e=>{const p=document.createElement('p');p.textContent=e.time+'  '+e.message;return p}))
+for(const k of ['crash','roll','traffic'])el(k).disabled=s.rolling||s.nodes.some(n=>n.state!=='ready')
+}catch{el('stage').textContent='Disconnected · retrying'}
+setTimeout(refresh,750)}
+for(const k of ['crash','roll','traffic'])el(k).onclick=()=>fetch('/'+k,{method:'POST',headers:{'X-Test':'local'}})
+refresh()
+</script></html>

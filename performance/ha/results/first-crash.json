@@ -1,0 +1,32 @@
+[
+  {
+    "time": "7:41:21 pm",
+    "message": "Gateway 1 ready · PID 29532",
+    "errors": 14,
+    "retries": 25
+  },
+  {
+    "time": "7:41:00 pm",
+    "message": "Gateway 1 stopped",
+    "errors": 0,
+    "retries": 25
+  },
+  {
+    "time": "7:41:00 pm",
+    "message": "Crash requested · 2 in flight",
+    "errors": 0,
+    "retries": 0
+  },
+  {
+    "time": "7:40:12 pm",
+    "message": "Gateway 2 ready · PID 22300",
+    "errors": 0,
+    "retries": 0
+  },
+  {
+    "time": "7:40:12 pm",
+    "message": "Gateway 1 ready · PID 27268",
+    "errors": 0,
+    "retries": 0
+  }
+]

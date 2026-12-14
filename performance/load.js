@@ -5,10 +5,10 @@ const seconds=Number(__ENV.SECONDS_PER_STAGE || 30)
 const mode=__ENV.MODE || 'forward'
 const burst=mode==='burst'
 if(!['forward','burst','direct','cache'].includes(mode) || !Number.isInteger(target) ||
-   (!burst && (target<1 || target>2500)) || !Number.isInteger(seconds) || seconds<1 || seconds>1800)
+   (!burst && (target<1 || target>(__ENV.POOL==="1"?3000:2500))) || !Number.isInteger(seconds) || seconds<1 || seconds>1800)
   throw Error('Invalid local test settings')
 const url=mode==='direct'?'http://127.0.0.1:18303/products':
-  'http://127.0.0.1:18301/edge-tools/'+(mode==='cache'?'bench-cache':'bench')
+  'http://127.0.0.1:'+(__ENV.POOL==='1'?'18500':'18301')+'/edge-tools/'+(mode==='cache'?'bench-cache':'bench')
 const ok=new Counter('verified')
 const latency=new Trend('round_trip',true)
 const cached=new Counter('cache_hits')
