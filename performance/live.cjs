@@ -1,5 +1,6 @@
 // Read-only loopback monitor. Only benchmark summaries and aggregate counters are exposed.
 const http=require('node:http'),fs=require('node:fs'),path=require('node:path')
+const baseline=fs.readdirSync(path.join(__dirname,"results")).filter(f=>f.endsWith(".json")).sort().map(f=>JSON.parse(fs.readFileSync(path.join(__dirname,"results",f))))
 const dir=process.argv[2]
 let prev,series=[],online=false
 async function sample(){
@@ -37,5 +38,5 @@ http.createServer((req,res)=>{
  let stage='Idle'
  try{stage=fs.readFileSync(path.join(dir,'current.txt'),'utf8').trim()}catch{}
  res.setHeader('Content-Type','application/json')
- res.end(JSON.stringify({online,series,results,stage}))
+ res.end(JSON.stringify({online,series,results,stage,baseline}))
 }).listen(18400,'127.0.0.1')

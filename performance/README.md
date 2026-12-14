@@ -2,6 +2,20 @@
 
 Measured on 14 December 2026 (IST), release f77b255. See [individual k6 summaries](results/). Each number describes one local run. Size a deployment with representative upstream latency, authenticated traffic, payloads, TLS, network hops and separate load generators.
 
+## Persistent outbox comparison
+
+December 14, 2026 · build 50eb309 · [k6 reports](persistent/). Run `node performance/live.cjs performance/persistent` to compare with the Phase 5 results on port 18400. The host Redis-compatible server used AOF and appendfsync always. The new build also enqueues each access event synchronously and delivers batches to Kafka. The stack restarted before testing. This comparison cannot isolate fsync cost.
+
+| Target/s | Duration | Earlier p95 ms | New p95 ms | New failed | New missed |
+|---:|---:|---:|---:|---:|---:|
+| 200 | 30 min | 3.05 | 4.48 | 765 | 1,095 |
+| 400 | 30 s | 2.08 | 6.11 | 0 | 0 |
+| 600 | 30 s | 2.00 | 10 | 54 | 61 |
+| 1,000 | 30 s | 2.12 | 109 | 24 | 223 |
+| 1,250 | 25 s | 3 | 118 | 71 | 5,262 |
+
+The highest passing short step was 400/s versus 1,500/s previously. The ramp stopped at 1,250/s when combined failures and missed starts exceeded 5% of attempts. The 200/s sustained test had 358,141 successful calls, 765 HTTP 503s and p99 of 45 ms. It failed the budget. No passing sustained rate was established. The gateway reported 495,688 accepted and Kafka-acknowledged events for the session, with zero remaining and zero enqueue failures.
+
 ## What was measured
 
 Windows, i5-12450HX, 12 logical processors and about 12 GB RAM. A single Java gateway, k6 2.4.0, Node catalog, local Redis-compatible Memurai, Kafka, MongoDB, PostgreSQL and observability services shared the laptop. HTTP over loopback, warm connections, tiny catalog JSON. The primary test forwards GET /edge-tools/bench to port 18303 /products without route authentication, response cache or quota. The Redis policy lookup and asynchronous event publication remain enabled. A successful HTTP check does not guarantee downstream event delivery.

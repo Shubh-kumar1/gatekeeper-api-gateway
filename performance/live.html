@@ -8,7 +8,7 @@
 <svg viewBox="0 0 600 150" preserveAspectRatio="none" role="img" aria-label="Successful responses per second"><path id="area" fill="#e1f1e9"/><path id="plot" stroke="#006851" stroke-width="2" fill="none"/></svg>
 <div class="line"><small>Last 120 samples · all routes</small><small id="peak"></small></div></section>
 <section><h2>Uncached forwarding · completed tests</h2><div class="metrics"><div>Zero failures · short<b id="clean">—</b></div><div>Within budget · short<b id="budget">—</b></div><div>Within budget · 30 min<b id="long">—</b></div></div><small>Highest tested target in requests/s · each short run lasts 25–30 seconds</small></section>
-<section><div class="line"><h2>Completed k6 runs</h2><small>Latency in ms · burst OK/s is a short interval</small></div>
+<section><div class="line"><h2>Before → now · k6</h2><small>Phase 5 → persistent outbox · latency in ms</small></div>
 <table><thead><tr><th>Stage</th><th>Secs</th><th>OK/s</th><th>p95</th><th>p99</th><th>Failed</th><th>Dropped</th><th>Hits</th></tr></thead><tbody id="rows"></tbody></table>
 <p>Green rows met the forwarding target of p95 below 50 ms, fewer than 0.1% errors and no dropped iterations. Direct, cache and burst runs are separate.</p></section>
 <script>
@@ -25,7 +25,7 @@ function summarize(results){
 }
 async function refresh(){
  try{
- const {online,series,stage,results}=await (await fetch('/data')).json()
+ const {online,series,stage,results,baseline}=await (await fetch('/data')).json()
  by('stage').textContent=online?stage:'Gateway offline · retrying'
  const last=series.at(-1)
  if(last){
@@ -40,7 +40,9 @@ async function refresh(){
  by('rows').replaceChildren(...results.slice().reverse().map(r=>{
  const tr=document.createElement('tr'),p=r.latency['p(95)']
  if(passes(r))tr.className='pass'
- for(const value of [r.name,Math.round(r.seconds),r.successfulRps.toFixed(1),p<1?'<1':p.toFixed(1),r.latency['p(99)'].toFixed(1),r.errors,r.dropped,r.hits])tr.insertCell().textContent=value
+ const old=baseline.findLast(x=>x.mode===r.mode&&x.target===r.target&&(x.seconds>1700)===(r.seconds>1700))
+ const pair=fn=>old?fn(old)+' → '+fn(r):fn(r)
+ for(const value of [r.name,Math.round(r.seconds),pair(x=>x.successfulRps.toFixed(1)),pair(x=>x.latency['p(95)']<1?'<1':x.latency['p(95)'].toFixed(2)),r.latency['p(99)'].toFixed(1),pair(x=>x.errors),pair(x=>x.dropped),r.hits])tr.insertCell().textContent=value
  return tr
  }))
  }catch{by('stage').textContent='Monitor offline · retrying'}
