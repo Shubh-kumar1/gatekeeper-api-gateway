@@ -44,3 +44,46 @@ services:
         generateValue: true
       - key: GATEKEEPER_PUBLIC_GATEWAY_ORIGIN
         value: https://gateway.invalid
+      - key: GK_INITIAL_TENANT_PASSWORD
+        generateValue: true
+  - type: web
+    name: gk-proxy-shubh
+    runtime: docker
+    region: oregon
+    plan: free
+    dockerfilePath: ./Dockerfile
+    healthCheckPath: /health
+    envVars:
+      - key: GATEKEEPER_BIND_ADDRESS
+        value: 0.0.0.0
+      - key: SERVER_PORT
+        value: "10000"
+      - key: JAVA_TOOL_OPTIONS
+        value: "-XX:ActiveProcessorCount=2 -Xss512k -Xmx240m"
+      - key: SPRING_KAFKA_LISTENER_AUTO_STARTUP
+        value: "false"
+      - key: GATEKEEPER_KAFKA_SERVERS
+        value: localhost:9092
+      - key: GATEKEEPER_EVENTS_ENABLED
+        value: "false"
+      - key: GATEKEEPER_REDIS_URL
+        fromService:
+          type: keyvalue
+          name: gatekeeper-redis
+          property: connectionString
+      - key: SERVICE
+        value: smart-gateway-service
+      - key: GATEKEEPER_MANAGEMENT_URL
+        fromService:
+          name: gk-management-shubh
+          type: web
+          envVarKey: RENDER_EXTERNAL_URL
+      - key: GATEKEEPER_GATEWAY_PASSWORD
+        fromService:
+          name: gk-management-shubh
+          type: web
+          envVarKey: GATEKEEPER_GATEWAY_PASSWORD
+      - key: GATEKEEPER_CONSOLE_ORIGINS
+        value: https://gatekeeper-api-gateway.vercel.app
+      - key: GATEKEEPER_ALLOWED_UPSTREAMS
+        value: 1=https://gatekeeper-api-gateway.vercel.app

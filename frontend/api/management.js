@@ -1,5 +1,7 @@
 export default async function handler(req,res) {
   res.setHeader('Cache-Control','no-store')
+  if(req.query.route==='time' && req.method==='GET')
+    return res.status(200).json({utc:new Date().toISOString()})
   const origin=process.env.GK_MANAGEMENT
   if(!origin || !/^https:\/\/[a-z0-9-]+\.onrender\.com\/?$/i.test(origin))
     return res.status(503).json({message:'Management service is not configured.'})
@@ -16,6 +18,12 @@ export default async function handler(req,res) {
     const result=await fetch(new URL('/api/'+route,origin),{method,headers,body,redirect:'error',signal:AbortSignal.timeout(10000)})
     if(result.status===204)return res.status(204).end()
     const data=await result.json()
+    if(result.ok && route==='tenant/console' && data.gatewayOrigin==='https://gateway.invalid'){
+      const gateway=process.env.GK_GATEWAY
+      if(!gateway || !/^https:\/\/[a-z0-9-]+\.onrender\.com\/?$/i.test(gateway))
+        return res.status(503).json({message:'Gateway URL is not configured.'})
+      data.gatewayOrigin=new URL(gateway).origin
+    }
     return res.status(result.status).json(data)
   } catch {
     return res.status(502).json({message:'Management service unavailable. Retry after the Render instance wakes up.'})
