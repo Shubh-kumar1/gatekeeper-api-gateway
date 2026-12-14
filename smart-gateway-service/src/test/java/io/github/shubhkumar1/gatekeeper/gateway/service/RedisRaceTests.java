@@ -101,6 +101,26 @@ class RedisRaceTests {
         }
     }
 
+    @Test @SuppressWarnings("unchecked")
+    void concurrentEnqueuesRetainEveryEvent(@org.junit.jupiter.api.io.TempDir java.nio.file.Path dir) throws Exception {
+        var namespace = UUID.randomUUID().toString();
+        var key = "gk:outbox:v1:" + namespace + ":test";
+        var metrics = new SimpleMeterRegistry();
+        var publisher = new AccessEventPublisher(mock(KafkaTemplate.class), new ObjectMapper(),
+                clients[0], metrics, "test", namespace, dir.toString());
+        try {
+            assertEquals(40, race(i -> {
+                publisher.publish(null, "GET", 200, "OK", 1);
+                return true;
+            }));
+            assertEquals(40L, clients[1].opsForZSet().zCard(key));
+            assertEquals(40.0, metrics.counter("gatekeeper.outbox.accepted").count());
+            assertEquals(0.0, metrics.counter("gatekeeper.outbox.spooled").count());
+        } finally {
+            clients[0].delete(key);
+        }
+    }
+
     @Test void sharedBudgetIsExact() throws Exception {
         var services = List.of(new RateLimitService(clients[0]),new RateLimitService(clients[1]));
         var route = new GatewayRoute();

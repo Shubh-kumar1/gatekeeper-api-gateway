@@ -2,6 +2,14 @@
 
 Measured on 14 December 2026 (IST), release f77b255. See [individual k6 summaries](results/). Each number describes one local run. Size a deployment with representative upstream latency, authenticated traffic, payloads, TLS, network hops and separate load generators.
 
+## Batched persistent writes
+
+[Six local k6 summaries](batched/) from December 14, 2026. Same uncached catalog route, Redis appendfsync always and tracing. Concurrent callers wait for one shared sorted-set write or individual disk fallback. The first caller collects a batch for a nominal 3 ms, up to 64 records. Scheduling can extend that delay. The recent requests view buffers up to 4096 rows and flushes every 50 ms. Its best-effort feed can lose rows on crash or overflow. Monitor gatekeeper_traffic_dropped_total. The durable analytics path is separate.
+
+At 1,000 requests/s the 30-second comparison reduced p95 from 109 to 19.01 ms and missed starts from 223 to zero. Errors increased from 24 to 31, narrowly missing the 0.1% target. The 60-second repeat passed with 28 errors and p95 of 19 ms. The five-minute repeat had 299,828 successes, 172 HTTP 503s, zero missed starts, p95 of 18.09 ms and p99 of 20.73 ms. No 30-minute batched test was performed. At 400/s p95 worsened from 6.11 to 24 ms. Do not extrapolate to production traffic.
+
+To reproduce, use the same fixture setup below and run performance/load.js with k6, MODE=forward and a unique RESULT path per run. Use RPS=400, 600, 800 and 1000 with SECONDS_PER_STAGE=30, then 1000 with 60 and 300 seconds. For dashboard comparisons copy the persistent and batched JSON files into one directory and pass it to performance/live.cjs.
+
 ## Persistent outbox comparison
 
 December 14, 2026 · build 50eb309 · [k6 reports](persistent/). Run `node performance/live.cjs performance/persistent` to compare with the Phase 5 results on port 18400. The host Redis-compatible server used AOF and appendfsync always. The new build also enqueues each access event synchronously and delivers batches to Kafka. The stack restarted before testing. This comparison cannot isolate fsync cost.

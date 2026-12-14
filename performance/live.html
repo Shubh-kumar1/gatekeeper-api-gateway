@@ -7,8 +7,8 @@
 <div class="metrics"><div>HTTP 200 / s<b id="rps">—</b></div><div>Other responses / s<b id="other">—</b></div><div>JVM heap · MiB<b id="heap">—</b></div></div>
 <svg viewBox="0 0 600 150" preserveAspectRatio="none" role="img" aria-label="Successful responses per second"><path id="area" fill="#e1f1e9"/><path id="plot" stroke="#006851" stroke-width="2" fill="none"/></svg>
 <div class="line"><small>Last 120 samples · all routes</small><small id="peak"></small></div></section>
-<section><h2>Uncached forwarding · completed tests</h2><div class="metrics"><div>Zero failures · short<b id="clean">—</b></div><div>Within budget · short<b id="budget">—</b></div><div>Within budget · 30 min<b id="long">—</b></div></div><small>Highest tested target in requests/s · each short run lasts 25–30 seconds</small></section>
-<section><div class="line"><h2>Before → now · k6</h2><small>Phase 5 → persistent outbox · latency in ms</small></div>
+<section><h2><span id="scope">Uncached forwarding</span> · completed tests</h2><div class="metrics"><div>Zero failures · short<b id="clean">—</b></div><div>Within budget · short<b id="budget">—</b></div><div>Within budget · 30 min<b id="long">—</b></div></div><small>Highest tested target in requests/s · each short run lasts 25–30 seconds</small></section>
+<section><div class="line"><h2>Before → now · k6</h2><small>Batch rows compare against unbatched persistence at the same duration · ms</small></div>
 <table><thead><tr><th>Stage</th><th>Secs</th><th>OK/s</th><th>p95</th><th>p99</th><th>Failed</th><th>Dropped</th><th>Hits</th></tr></thead><tbody id="rows"></tbody></table>
 <p>Green rows met the forwarding target of p95 below 50 ms, fewer than 0.1% errors and no dropped iterations. Direct, cache and burst runs are separate.</p></section>
 <script>
@@ -16,7 +16,9 @@ const by=id=>document.getElementById(id)
 const passes=r=>r.mode==='forward' && r.total>0 && r.latency['p(95)']<50 &&
  r.errors/r.total<.001 && !r.dropped && r.ok+r.errors===r.total
 function summarize(results){
- const valid=results.filter(passes)
+ const batches=results.filter(r=>r.name.includes("-batch-"))
+ const valid=(batches.length?batches:results).filter(passes)
+ by("scope").textContent=batches.length?"Batched forwarding":"Uncached forwarding"
  const short=valid.filter(r=>r.seconds>=25 && r.seconds<31)
  const best=rows=>Math.max(0,...rows.map(r=>r.target)).toLocaleString('en-US')
  for(const [key,rows] of [['clean',short.filter(r=>!r.errors)],['budget',short],['long',valid.filter(r=>r.seconds>=1800)]]){
@@ -40,7 +42,7 @@ async function refresh(){
  by('rows').replaceChildren(...results.slice().reverse().map(r=>{
  const tr=document.createElement('tr'),p=r.latency['p(95)']
  if(passes(r))tr.className='pass'
- const old=baseline.findLast(x=>x.mode===r.mode&&x.target===r.target&&(x.seconds>1700)===(r.seconds>1700))
+ const old=r.name.includes("-batch-")?results.find(x=>x.name.includes("-forward-")&&x.target===r.target&&Math.round(x.seconds)===Math.round(r.seconds)):baseline.findLast(x=>x.mode===r.mode&&x.target===r.target&&(x.seconds>1700)===(r.seconds>1700))
  const pair=fn=>old?fn(old)+' → '+fn(r):fn(r)
  for(const value of [r.name,Math.round(r.seconds),pair(x=>x.successfulRps.toFixed(1)),pair(x=>x.latency['p(95)']<1?'<1':x.latency['p(95)'].toFixed(2)),r.latency['p(99)'].toFixed(1),pair(x=>x.errors),pair(x=>x.dropped),r.hits])tr.insertCell().textContent=value
  return tr

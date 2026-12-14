@@ -96,13 +96,47 @@ public class AccessEventPublisher {
         metrics.gauge("gatekeeper.outbox.pending", depth);
     }
 
+    // Concurrent callers share one durable write. Nobody returns before its result.
+    private static class Batch {
+        final Set<org.springframework.data.redis.core.ZSetOperations.TypedTuple<String>> rows = new HashSet<>();
+        final CompletableFuture<Void> done = new CompletableFuture<>();
+    }
+    private final Object guard = new Object();
+    private Batch open;
+
+    private void enqueue(String payload) {
+        Batch batch;
+        boolean leader;
+        synchronized (guard) {
+            leader = open == null;
+            if (leader) open = new Batch();
+            batch = open;
+            batch.rows.add(org.springframework.data.redis.core.ZSetOperations.TypedTuple.of(
+                    payload, (double) System.currentTimeMillis()));
+            if (batch.rows.size() >= 64) open = null;
+        }
+        if (leader) {
+            java.util.concurrent.locks.LockSupport.parkNanos(3_000_000);
+            synchronized (guard) {
+                if (open == batch) open = null;
+            }
+            try {
+                Objects.requireNonNull(redis.opsForZSet().add(key, batch.rows));
+                batch.done.complete(null);
+            } catch (RuntimeException failure) {
+                batch.done.completeExceptionally(failure);
+            }
+        }
+        batch.done.join();
+    }
+
     public void publish(GatewayRoute route, String method, int status, String outcome, long durationMs) {
         var event = new AccessEvent(UUID.randomUUID().toString(), route == null ? null : route.getOrganizationId(),
                 route == null ? null : route.getRouteId(), method, status, outcome, durationMs, Instant.now());
         try {
             String payload = json.writeValueAsString(event);
             try {
-                redis.opsForZSet().add(key, payload, System.currentTimeMillis());
+                enqueue(payload);
             } catch (RuntimeException unavailable) {
                 saveLocal(event.eventId(), payload);
             }

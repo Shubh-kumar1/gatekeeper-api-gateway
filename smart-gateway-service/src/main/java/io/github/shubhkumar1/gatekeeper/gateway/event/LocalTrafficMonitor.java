@@ -23,7 +23,7 @@ public class LocalTrafficMonitor extends OncePerRequestFilter {
     public static final String TENANT = LocalTrafficMonitor.class.getName() + ".tenant";
     private static final Logger LOG = LoggerFactory.getLogger(LocalTrafficMonitor.class);
     private static final DefaultRedisScript<Long> APPEND = new DefaultRedisScript<>("""
-            redis.call('LPUSH', KEYS[1], ARGV[1])
+            redis.call('LPUSH', KEYS[1], unpack(ARGV))
             redis.call('LTRIM', KEYS[1], 0, 999)
             return redis.call('EXPIRE', KEYS[1], 1800)
             """, Long.class);
@@ -37,6 +37,28 @@ public class LocalTrafficMonitor extends OncePerRequestFilter {
         this.meters = meters;
         this.redis = redis;
         this.json = json;
+    }
+
+    private record Entry(String key, String value) {}
+    private final java.util.concurrent.ArrayBlockingQueue<Entry> recent =
+            new java.util.concurrent.ArrayBlockingQueue<>(4096);
+
+    @org.springframework.scheduling.annotation.Scheduled(fixedDelay = 50)
+    @jakarta.annotation.PreDestroy
+    public synchronized void flushTraffic() {
+        if (recent.isEmpty()) return;
+        var rows = new java.util.ArrayList<Entry>();
+        recent.drainTo(rows, 4096);
+        var groups = new java.util.HashMap<String,java.util.List<String>>();
+        for (Entry row : rows)
+            groups.computeIfAbsent(row.key(), k -> new java.util.ArrayList<>()).add(row.value());
+        groups.forEach((key, values) -> {
+            try {
+                redis.execute(APPEND, List.of(key), values.toArray());
+            } catch (RuntimeException unavailable) {
+                meters.counter("gatekeeper.traffic.dropped").increment(values.size());
+            }
+        });
     }
 
     @Override
@@ -73,7 +95,8 @@ public class LocalTrafficMonitor extends OncePerRequestFilter {
                         upstream == null ? "gateway" : upstream.toString(), status,
                         TimeUnit.NANOSECONDS.toMillis(elapsed), circuit, attempts, trace, request.getAttribute("release.color"), request.getAttribute("release.cache"));
                 try {
-                    redis.execute(APPEND, List.of("gateway:traffic:" + organizationId), json.writeValueAsString(row));
+                    if (!recent.offer(new Entry("gateway:traffic:" + organizationId, json.writeValueAsString(row))))
+                        meters.counter("gatekeeper.traffic.dropped").increment();
                 } catch (RuntimeException unavailable) {
                     LOG.warn("Could not record gateway request {}", id);
                 }
