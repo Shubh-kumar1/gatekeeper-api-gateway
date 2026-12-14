@@ -10,7 +10,7 @@ GATEWAY = "http://127.0.0.1:8080"
 
 
 def request(method, url, data=None, token=None, key=None):
-    headers = {"Content-Type": "application/json"}
+    headers = {"Content-Type": "application/json"} if data is not None else {}
     if key:
         headers["X-API-Key"] = key
     if token:
