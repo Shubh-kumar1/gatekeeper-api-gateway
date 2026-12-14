@@ -1,0 +1,84 @@
+services:
+  - type: web
+    name: gatekeeper-management
+    runtime: docker
+    plan: free
+    dockerfilePath: ./Dockerfile
+    healthCheckPath: /health
+    envVars:
+      - key: SERVICE
+        value: api-management-service
+      - key: GATEKEEPER_BIND_ADDRESS
+        value: 0.0.0.0
+      - key: SERVER_PORT
+        value: "10000"
+      - key: JAVA_TOOL_OPTIONS
+        value: "-XX:ActiveProcessorCount=2 -Xss512k"
+      - key: GATEKEEPER_KAFKA_SERVERS
+        sync: false
+      - key: GATEKEEPER_DB_URL
+        sync: false
+      - key: GATEKEEPER_DB_USER
+        sync: false
+      - key: GATEKEEPER_DB_PASSWORD
+        sync: false
+      - key: GATEKEEPER_PLATFORM_PASSWORD
+        sync: false
+      - key: GATEKEEPER_GATEWAY_PASSWORD
+        sync: false
+      - key: GATEKEEPER_JWT_SECRET
+        sync: false
+      - key: GATEKEEPER_REDIS_URL
+        sync: false
+      - key: GATEKEEPER_PUBLIC_GATEWAY_ORIGIN
+        sync: false
+      - key: GATEWAY_HISTORY_URI
+        sync: false
+  - type: web
+    name: gatekeeper-gateway
+    runtime: docker
+    plan: free
+    dockerfilePath: ./Dockerfile
+    healthCheckPath: /health
+    envVars:
+      - key: SERVICE
+        value: smart-gateway-service
+      - key: GATEKEEPER_BIND_ADDRESS
+        value: 0.0.0.0
+      - key: SERVER_PORT
+        value: "10000"
+      - key: JAVA_TOOL_OPTIONS
+        value: "-XX:ActiveProcessorCount=2 -Xss512k"
+      - key: GATEKEEPER_KAFKA_SERVERS
+        sync: false
+      - key: GATEKEEPER_GATEWAY_PASSWORD
+        sync: false
+      - key: GATEKEEPER_MANAGEMENT_URL
+        sync: false
+      - key: GATEKEEPER_REDIS_URL
+        sync: false
+      - key: GATEKEEPER_CONSOLE_ORIGINS
+        sync: false
+      - key: GATEKEEPER_ALLOWED_UPSTREAMS
+        sync: false
+      - key: GATEKEEPER_KEY_ROUTES
+        sync: false
+  - type: web
+    name: gatekeeper-analytics
+    runtime: docker
+    plan: free
+    dockerfilePath: ./Dockerfile
+    healthCheckPath: /health
+    envVars:
+      - key: SERVICE
+        value: analytics-service
+      - key: GATEKEEPER_BIND_ADDRESS
+        value: 0.0.0.0
+      - key: SERVER_PORT
+        value: "10000"
+      - key: JAVA_TOOL_OPTIONS
+        value: "-XX:ActiveProcessorCount=2 -Xss512k"
+      - key: GATEKEEPER_KAFKA_SERVERS
+        sync: false
+      - key: GATEKEEPER_MONGODB_URI
+        sync: false
