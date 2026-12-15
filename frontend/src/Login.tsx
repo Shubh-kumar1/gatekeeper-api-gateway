@@ -5,6 +5,7 @@ import {management, type Route} from './model'
 export type Session = {token: string; organization: string; gatewayOrigin: string; routes: Route[]}
 
 export function Login({onSignIn, message}: {onSignIn: (s: Session) => void; message: string}) {
+  const [starting, setStarting] = useState(false)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   async function submit(event: FormEvent<HTMLFormElement>) {
@@ -28,6 +29,18 @@ export function Login({onSignIn, message}: {onSignIn: (s: Session) => void; mess
           }))})
         return
       }
+      if (location.hostname === 'gatekeeper-api-gateway.vercel.app') {
+        setStarting(true)
+        const deadline = Date.now()+300000
+        while (true) {
+          const ready = await fetch('/api/readiness',{cache:'no-store',signal:AbortSignal.timeout(15000)})
+            .then(response=>response.status===204).catch(()=>false)
+          if (ready) break
+          if (Date.now()>=deadline) throw Error('Services are still starting. Please retry sign-in.')
+          await new Promise(resolve=>setTimeout(resolve, 5000))
+        }
+        setStarting(false)
+      }
       const login = await management('auth/login', '', 'POST', Object.fromEntries(fields))
       if (login.role !== 'TENANT_ADMIN') throw Error('This console requires a tenant administrator account.')
       const [settings, routes] = await Promise.all([
@@ -41,6 +54,7 @@ export function Login({onSignIn, message}: {onSignIn: (s: Session) => void; mess
     } catch (failure) {
       setError(failure instanceof Error ? failure.message : 'Sign-in failed')
     } finally {
+      setStarting(false)
       setBusy(false)
     }
   }
@@ -50,6 +64,7 @@ export function Login({onSignIn, message}: {onSignIn: (s: Session) => void; mess
       <label>Username<input name="username" required autoComplete="username" autoFocus/></label>
       <label>Password<input name="password" required type="password" autoComplete="current-password"/></label>
       {(error || message) && <p role="alert" className="notice">{error || message}</p>}
+      {starting && <p role="status">Starting free Render services. This can take several minutes.</p>}
       <button className="primary" disabled={busy}>{busy ? 'Signing in' : 'Sign in'}</button>
     </form><details className="hint"><summary>Demo accounts</summary><p>Browser only. Changes reset on sign-out.</p><code>tenant / Tenant123<br/>platform / Platform123<br/>admin / Admin123</code></details></section></main>
 }

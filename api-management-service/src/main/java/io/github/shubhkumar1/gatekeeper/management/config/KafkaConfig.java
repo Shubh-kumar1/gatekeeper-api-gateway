@@ -10,6 +10,7 @@ import org.springframework.kafka.config.TopicBuilder;
 public class KafkaConfig {
 
     @Bean
+    @org.springframework.context.annotation.Profile("!renderfree")
     public NewTopic gatewayConfigurationTopic(
             @Value("${gateway.kafka.configuration-topic}") String topic) {
 

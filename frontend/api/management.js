@@ -6,7 +6,21 @@ export default async function handler(req,res) {
   const origin=process.env.GK_MANAGEMENT || (hosted?'https://gatekeeper-management-5150.onrender.com':null)
   if(!origin || !/^https:\/\/[a-z0-9-]+\.onrender\.com\/?$/i.test(origin))
     return res.status(503).json({message:'Management service is not configured.'})
+  const gateway=process.env.GK_GATEWAY || (hosted?'https://gatekeeper-gateway-gskq.onrender.com':null)
   const route=req.query.route
+  if(route==='readiness' && req.method==='GET'){
+    const check=async (url,service)=>{
+      if(!url || !/^https:\/\/[a-z0-9-]+\.onrender\.com\/?$/i.test(url))return false
+      try{
+        const response=await fetch(new URL('/health',url),{redirect:'error',signal:AbortSignal.timeout(9500)})
+        const data=await response.json()
+        return response.ok && response.headers.get('x-gatekeeper-service')===service &&
+          (service==='api-management-service'?data.dbStatus==='UP':data.appStatus==='UP')
+      }catch{return false}
+    }
+    const ready=await Promise.all([check(origin,'api-management-service'),check(gateway,'smart-gateway-service')])
+    return res.status(ready.every(Boolean)?204:503).end()
+  }
   if(typeof route!=='string'||! /^(auth|tenant|platform)\/[a-zA-Z0-9_-]+(\/[a-zA-Z0-9_-]+)*$/.test(route))
     return res.status(404).end()
   const method=req.method
@@ -20,7 +34,6 @@ export default async function handler(req,res) {
     if(result.status===204)return res.status(204).end()
     const data=await result.json()
     if(result.ok && route==='tenant/console' && data.gatewayOrigin==='https://gateway.invalid'){
-      const gateway=process.env.GK_GATEWAY || (hosted?'https://gatekeeper-gateway-gskq.onrender.com':null)
       if(!gateway || !/^https:\/\/[a-z0-9-]+\.onrender\.com\/?$/i.test(gateway))
         return res.status(503).json({message:'Gateway URL is not configured.'})
       data.gatewayOrigin=new URL(gateway).origin

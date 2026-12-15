@@ -14,11 +14,13 @@ import org.springframework.scheduling.annotation.EnableAsync;
 public class KafkaConfig {
 
     @Bean
+    @org.springframework.context.annotation.Profile("!renderfree")
     public NewTopic gatewayAccessTopic(@Value("${gateway.kafka.access-topic}") String topic) {
         return TopicBuilder.name(topic).partitions(1).replicas(1).build();
     }
 
     @Bean
+    @org.springframework.context.annotation.Profile("!renderfree")
     public NewTopic gatewayConfigurationTopic(
             @Value("${gateway.kafka.configuration-topic}") String topic) {
 

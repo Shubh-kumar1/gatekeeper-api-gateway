@@ -24,7 +24,11 @@ public class GatewayConfigurationLoader implements ApplicationRunner {
 
     @Override
     public void run(ApplicationArguments arguments) {
-       refresh();
+        try {
+            refresh();
+        } catch (org.springframework.web.client.ResourceAccessException | org.springframework.web.client.HttpServerErrorException unavailable) {
+            org.slf4j.LoggerFactory.getLogger(getClass()).warn("Management unavailable at startup. Scheduled refresh will retry.");
+        }
     }
 
     @org.springframework.scheduling.annotation.Scheduled(fixedDelayString = "${gateway.config.refresh-ms:30000}", initialDelayString = "${gateway.config.refresh-ms:30000}")
