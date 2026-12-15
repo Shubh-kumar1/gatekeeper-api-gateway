@@ -94,7 +94,10 @@ public class UpstreamProxy {
             }
 
             var responseHeaders = new HttpHeaders();
-            response.headers().map().forEach(responseHeaders::addAll);
+            // Java exposes HTTP/2 pseudo-headers, which are invalid servlet response fields.
+            response.headers().map().forEach((name, values) -> {
+                if (!name.startsWith(":")) responseHeaders.addAll(name, values);
+            });
             filter(responseHeaders);
             applyRules(responseHeaders, compiled, "RESPONSE");
             filter(responseHeaders);
