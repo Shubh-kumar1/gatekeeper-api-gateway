@@ -2,7 +2,7 @@ package io.github.shubhkumar1.gatekeeper.gateway.service;
 
 import io.github.shubhkumar1.gatekeeper.gateway.client.ManagementApiClient;
 import io.github.shubhkumar1.gatekeeper.gateway.dto.GatewayRoute;
-import org.springframework.beans.factory.annotation.Value;
+import org.springframework.web.client.RestClientException;
 import org.springframework.boot.ApplicationArguments;
 import org.springframework.boot.ApplicationRunner;
 import org.springframework.stereotype.Component;
@@ -26,7 +26,8 @@ public class GatewayConfigurationLoader implements ApplicationRunner {
     public void run(ApplicationArguments arguments) {
         try {
             refresh();
-        } catch (org.springframework.web.client.ResourceAccessException | org.springframework.web.client.HttpServerErrorException unavailable) {
+        } catch (RestClientException unavailable) {
+            if (unavailable instanceof org.springframework.web.client.HttpClientErrorException) throw unavailable;
             org.slf4j.LoggerFactory.getLogger(getClass()).warn("Management unavailable at startup. Scheduled refresh will retry.");
         }
     }
