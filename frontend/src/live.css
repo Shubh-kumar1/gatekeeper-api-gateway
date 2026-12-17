@@ -25,3 +25,4 @@
 .publicLive footer{font-size:13px}
 .tryLive{display:block;background:var(--teal);color:white;padding:12px;margin-bottom:20px;border-radius:3px;text-align:center;font-weight:500}
 @media(max-width:680px){.publicLive .results{grid-template-columns:1fr}.publicLive header small{display:none}.publicLive .flow{font-size:11px;gap:6px;padding:12px}.publicLive{padding:0 12px 24px}}
+.publicLive .results code{margin-bottom:16px}.publicLive .logRow{grid-template-columns:1.6fr 1fr 1fr}

@@ -1,7 +1,26 @@
+import {randomUUID} from 'node:crypto'
+
+async function proxyTime(res) {
+  res.setHeader('X-Request-Id',randomUUID())
+  const start=performance.now()
+  try {
+    const upstream=await fetch('https://gatekeeper-api-gateway.vercel.app/api/time',{
+      redirect:'error',cache:'no-store',signal:AbortSignal.timeout(4000)
+    })
+    const data=await upstream.json()
+    if(!upstream.ok || typeof data.utc!=='string' || !Number.isFinite(Date.parse(data.utc)))throw Error()
+    res.setHeader('X-Upstream-Ms',String(Math.round(performance.now()-start)))
+    return res.status(200).json({utc:data.utc})
+  } catch (e) {
+    return res.status(e.name==='TimeoutError'?504:502).json({message:'Time service unavailable'})
+  }
+}
+
 export default async function handler(req,res) {
   res.setHeader('Cache-Control','no-store')
   if(req.query.route==='time' && req.method==='GET')
     return res.status(200).json({utc:new Date().toISOString()})
+  if(req.query.route==='live/time' && req.method==='GET')return proxyTime(res)
   const hosted=process.env.VERCEL_PROJECT_PRODUCTION_URL==='gatekeeper-api-gateway.vercel.app'||req.headers.host==='gatekeeper-api-gateway.vercel.app'
   const origin=process.env.GK_MANAGEMENT || (hosted?'https://gatekeeper-management-5150.onrender.com':null)
   if(!origin || !/^https:\/\/[a-z0-9-]+\.onrender\.com\/?$/i.test(origin))
@@ -43,3 +62,4 @@ export default async function handler(req,res) {
     return res.status(502).json({message:'Management service unavailable. Retry after the Render instance wakes up.'})
   }
 }
+
