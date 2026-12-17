@@ -6,4 +6,6 @@ import '@fontsource/ibm-plex-mono/400.css'
 import '@fontsource/ibm-plex-mono/500.css'
 import './style.css'
 import App from './App'
-createRoot(document.getElementById('root')!).render(<App />)
+import {Live} from './Live'
+createRoot(document.getElementById('root')!).render(new URLSearchParams(location.search).has('live') ? <Live/> : <App />)
+

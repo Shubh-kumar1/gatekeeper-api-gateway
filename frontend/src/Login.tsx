@@ -59,7 +59,7 @@ export function Login({onSignIn, message}: {onSignIn: (s: Session) => void; mess
     }
   }
   return <main className="signin"><section className="formbox"><Layers aria-hidden size={24}/>
-    <h1>GateKeeper</h1><h2>Console sign-in</h2>
+    <h1>GateKeeper</h1><a className="tryLive" href="/?live">Try the live gateway · No login required →</a><h2>Console sign-in</h2>
     <form onSubmit={submit}>
       <label>Username<input name="username" required autoComplete="username" autoFocus/></label>
       <label>Password<input name="password" required type="password" autoComplete="current-password"/></label>
@@ -68,3 +68,4 @@ export function Login({onSignIn, message}: {onSignIn: (s: Session) => void; mess
       <button className="primary" disabled={busy}>{busy ? 'Signing in' : 'Sign in'}</button>
     </form><details className="hint"><summary>Demo accounts</summary><p>Browser only. Changes reset on sign-out.</p><code>tenant / Tenant123<br/>platform / Platform123<br/>admin / Admin123</code></details></section></main>
 }
+
