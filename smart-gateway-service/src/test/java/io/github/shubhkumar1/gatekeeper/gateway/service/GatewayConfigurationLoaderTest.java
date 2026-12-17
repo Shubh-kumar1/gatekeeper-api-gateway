@@ -19,7 +19,11 @@ class GatewayConfigurationLoaderTest {
             .thenReturn(List.of());
         loader.run(null);
         assertFalse(registry.fresh());
-        loader.refresh();
+        loader.retryStartup();
         assertTrue(registry.fresh());
+        loader.retryStartup();
+        verify(client, times(2)).fetchActiveRoutes();
+        loader.refresh();
+        verify(client, times(3)).fetchActiveRoutes();
     }
 }

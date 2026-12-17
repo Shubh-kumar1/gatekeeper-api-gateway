@@ -20,4 +20,5 @@ COPY --from=java /build/application.jar /app/application.jar
 RUN mkdir -p /app/data/outbox && chown 10001:10001 /app/data/outbox
 USER 10001:10001
 ENV SPRING_PROFILES_ACTIVE=prod
-ENTRYPOINT ["java","-XX:MaxRAMPercentage=70","-jar","/app/application.jar"]
+# Limit JIT and GC startup work only on the small portfolio instances.
+ENTRYPOINT ["sh","-c","case ,$SPRING_PROFILES_ACTIVE, in *,renderfree,*) set -- -XX:TieredStopAtLevel=1 -XX:+UseSerialGC ;; *) set -- ;; esac; exec java \"$@\" -XX:MaxRAMPercentage=70 -jar /app/application.jar"]

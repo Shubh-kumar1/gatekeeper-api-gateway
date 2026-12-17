@@ -31,7 +31,7 @@ export default async function handler(req,res) {
     const check=async (url,service)=>{
       if(!url || !/^https:\/\/[a-z0-9-]+\.onrender\.com\/?$/i.test(url))return false
       try{
-        const response=await fetch(new URL(service==='smart-gateway-service'?'/health/ready':'/health',url),{redirect:'error',signal:AbortSignal.timeout(9500)})
+        const response=await fetch(new URL(service==='smart-gateway-service'?'/health/ready':'/health',url),{redirect:'error',signal:AbortSignal.timeout(4000)})
         const data=await response.json()
         return response.ok && response.headers.get('x-gatekeeper-service')===service &&
           (service==='api-management-service'?data.dbStatus==='UP':data.appStatus==='UP')

@@ -53,7 +53,7 @@ export function Live(){
       const ready=await fetch('/api/readiness',{cache:'no-store',signal:AbortSignal.any([signal,AbortSignal.timeout(13000)])})
         .then(r=>r.status===204).catch(()=>false)
       if(signal.aborted)return
-      if(!ready){timer=window.setTimeout(warm,7000);return}
+      if(!ready){timer=window.setTimeout(warm,3000);return}
       try{
         const hit=await request('Spring Boot',signal)
         record(hit)

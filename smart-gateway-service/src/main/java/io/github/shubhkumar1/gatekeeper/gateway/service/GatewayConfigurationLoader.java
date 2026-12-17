@@ -22,6 +22,16 @@ public class GatewayConfigurationLoader implements ApplicationRunner {
         this.routeRegistry = routeRegistry;
     }
 
+    // Retry quickly only until the first complete snapshot. Normal refresh cadence stays unchanged.
+    private boolean initialized;
+
+    @org.springframework.scheduling.annotation.Scheduled(
+            initialDelayString = "${gateway.config.startup-retry-ms:30000}",
+            fixedDelayString = "${gateway.config.startup-retry-ms:30000}")
+    public synchronized void retryStartup() {
+        if (!initialized) refresh();
+    }
+
     @Override
     public void run(ApplicationArguments arguments) {
         try {
@@ -37,5 +47,6 @@ public class GatewayConfigurationLoader implements ApplicationRunner {
         List<GatewayRoute> routes = managementApiClient.fetchActiveRoutes();
 
         routeRegistry.replaceAll(routes);
+        initialized = true;
     }
 }
